@@ -19,6 +19,10 @@ class CardUpdateRequest(BaseModel):
     back: Optional[str] = None
 
 
+class BulkApproveRequest(BaseModel):
+    card_ids: list[str]
+
+
 def card_to_dict(card: GeneratedCard) -> dict:
     return {
         "id": card.id,
@@ -68,11 +72,15 @@ async def update_card(card_id: str, req: CardUpdateRequest, db: AsyncSession = D
     return card_to_dict(card)
 
 
-@router.post("/sessions/{session_id}/cards/bulk-approve")
-async def bulk_approve_cards(session_id: str, db: AsyncSession = Depends(get_db)) -> dict:
+@router.post("/sessions/{session_id}/cards/approve-selected")
+async def approve_selected_cards(session_id: str, req: BulkApproveRequest, db: AsyncSession = Depends(get_db)) -> dict:
+    """Approve a specific set of cards by ID. Only needs_review cards are transitioned."""
+    if not req.card_ids:
+        raise HTTPException(status_code=400, detail="card_ids must not be empty")
     result = await db.execute(
         select(GeneratedCard).where(
             GeneratedCard.session_id == session_id,
+            GeneratedCard.id.in_(req.card_ids),
             GeneratedCard.review_status == CardReviewStatus.NEEDS_REVIEW.value,
         )
     )

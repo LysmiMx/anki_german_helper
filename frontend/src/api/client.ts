@@ -109,8 +109,8 @@ export const rejectCard = async (cardId: string): Promise<Card> => {
   return res.data;
 };
 
-export const bulkApproveCards = async (sessionId: string, cardIds: string[]): Promise<{ approved: number }> => {
-  const res = await api.post(`/sessions/${sessionId}/cards/bulk-approve`, { card_ids: cardIds });
+export const approveSelectedCards = async (sessionId: string, cardIds: string[]): Promise<{ approved_count: number }> => {
+  const res = await api.post(`/sessions/${sessionId}/cards/approve-selected`, { card_ids: cardIds });
   return res.data;
 };
 

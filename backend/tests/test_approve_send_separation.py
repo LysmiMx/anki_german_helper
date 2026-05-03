@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from backend.domain.models import Base, DeliveryRecord, GeneratedCard, InputItem, Recipient
 from backend.domain.models import Session as SessionModel
 from backend.domain.statuses import CardReviewStatus, DeliveryStatus
-from backend.routes.cards import CardUpdateRequest, bulk_approve_cards, update_card
+from backend.routes.cards import BulkApproveRequest, CardUpdateRequest, approve_selected_cards, update_card
 from backend.routes.send import SendRequest, send_cards
 
 
@@ -82,10 +82,10 @@ async def test_approve_does_not_create_delivery_record(db_session) -> None:
 
 async def test_bulk_approve_does_not_create_delivery_records(db_session) -> None:
     session = await create_session(db_session)
-    for _ in range(3):
-        await create_card(db_session, session.id)
+    cards = [await create_card(db_session, session.id) for _ in range(3)]
+    card_ids = [c.id for c in cards]
 
-    result = await bulk_approve_cards(session.id, db=db_session)
+    result = await approve_selected_cards(session.id, BulkApproveRequest(card_ids=card_ids), db=db_session)
 
     assert result == {"approved_count": 3}
     assert await delivery_records(db_session) == []

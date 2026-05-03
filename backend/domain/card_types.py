@@ -172,4 +172,42 @@ def validate_card_output(card_data: dict) -> list[str]:
     if card_type == CardType.NOUN_COLLOCATION.value and not card_data.get("collocation_text"):
         errors.append("noun_collocation: collocation_text is required")
 
+    if card_type == CardType.NOUN_COLLOCATION.value:
+        front = card_data.get("front", "")
+        back = card_data.get("back", "")
+        # Front and back must both be short phrases, not full sentences.
+        # A full sentence is identified by ending with sentence-terminal punctuation
+        # (period, exclamation mark, question mark) AFTER stripping whitespace,
+        # AND being longer than a typical phrase (> 6 words is a heuristic).
+        def _looks_like_sentence(text: str) -> bool:
+            stripped = text.strip()
+            if not stripped:
+                return False
+            ends_with_terminal = stripped[-1] in ".!?"
+            word_count = len(stripped.split())
+            return ends_with_terminal and word_count > 6
+
+        if _looks_like_sentence(front):
+            errors.append(
+                "noun_collocation: front must be a short phrase/collocation, not a full sentence. "
+                f"Got: {front!r}"
+            )
+        if _looks_like_sentence(back):
+            errors.append(
+                "noun_collocation: back must be a short phrase/collocation, not a full sentence. "
+                f"Got: {back!r}"
+            )
+
+        # Mismatch warning: sentence-like front paired with phrase-like back
+        # (catches the common LLM error of providing a sentence prompt for a phrase answer)
+        front_is_sentence = front.strip().endswith((".","!","?")) and len(front.strip().split()) > 3
+        back_is_phrase = not back.strip().endswith((".","!","?")) or len(back.strip().split()) <= 6
+        if front_is_sentence and back_is_phrase:
+            warnings = card_data.get("warnings")
+            if isinstance(warnings, list):
+                warnings.append(
+                    "noun_collocation: front looks like a full sentence while back looks like a phrase — "
+                    "use matching register (phrase→phrase)"
+                )
+
     return errors
