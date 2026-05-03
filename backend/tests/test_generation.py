@@ -719,3 +719,112 @@ def test_unrelated_example_is_still_rejected() -> None:
     }
     errors = validate_card_output(card)
     assert errors, "Example with unrelated verb should be rejected"
+
+
+# ---------------------------------------------------------------------------
+# Default density cap regression tests (max 2 cards per input item)
+# ---------------------------------------------------------------------------
+
+def _make_session_and_item(db_session, word: str, word_type: str | None = None):
+    """Helper: create and flush a Session + InputItem, return (session, item)."""
+    import uuid as _uuid
+    session = SessionModel(id=str(_uuid.uuid4()), owner_id="owner-1")
+    db_session.add(session)
+    item = InputItem(
+        id=str(_uuid.uuid4()),
+        session_id=session.id,
+        word=word,
+        word_type_override=word_type,
+    )
+    db_session.add(item)
+    return session, item
+
+
+@pytest.mark.asyncio
+async def test_antrag_generates_max_2_cards(db_session) -> None:
+    """Antrag (noun) must produce at most 2 cards: noun_article_plural + one noun_collocation."""
+    session, item = _make_session_and_item(db_session, "Antrag", "noun")
+    await db_session.flush()
+
+    service = CardGenerationService(db=db_session, llm_provider=MockLLMProvider())
+    await service.generate_for_session(session.id, [item])
+
+    cards = (await db_session.execute(select(GeneratedCard).where(GeneratedCard.session_id == session.id))).scalars().all()
+    assert len(cards) <= 2, f"Antrag should produce at most 2 cards, got {len(cards)}: {[c.card_type for c in cards]}"
+    card_types = {c.card_type for c in cards}
+    assert "noun_article_plural" in card_types
+    collocation_cards = [c for c in cards if c.card_type == "noun_collocation"]
+    assert len(collocation_cards) <= 1, "At most one noun_collocation card allowed"
+
+
+@pytest.mark.asyncio
+async def test_warten_generates_max_2_cards(db_session) -> None:
+    """warten (verb_with_government) must produce at most 2 cards: verb_rektion + verb_production."""
+    session, item = _make_session_and_item(db_session, "warten", "verb_with_government")
+    await db_session.flush()
+
+    service = CardGenerationService(db=db_session, llm_provider=MockLLMProvider())
+    await service.generate_for_session(session.id, [item])
+
+    cards = (await db_session.execute(select(GeneratedCard).where(GeneratedCard.session_id == session.id))).scalars().all()
+    assert len(cards) <= 2, f"warten should produce at most 2 cards, got {len(cards)}: {[c.card_type for c in cards]}"
+    card_types = {c.card_type for c in cards}
+    assert "verb_rektion" in card_types
+    assert "verb_production" in card_types
+    assert "verb_wo_question" not in card_types
+    assert "verb_da_word" not in card_types
+
+
+@pytest.mark.asyncio
+async def test_abhaengig_generates_max_2_cards(db_session) -> None:
+    """abhängig (adjective_with_government) must produce at most 2 cards: adj_rektion + adj_production."""
+    session, item = _make_session_and_item(db_session, "abhängig", "adjective_with_government")
+    await db_session.flush()
+
+    service = CardGenerationService(db=db_session, llm_provider=MockLLMProvider())
+    await service.generate_for_session(session.id, [item])
+
+    cards = (await db_session.execute(select(GeneratedCard).where(GeneratedCard.session_id == session.id))).scalars().all()
+    assert len(cards) <= 2, f"abhängig should produce at most 2 cards, got {len(cards)}: {[c.card_type for c in cards]}"
+    card_types = {c.card_type for c in cards}
+    assert "adj_rektion" in card_types
+    assert "adj_production" in card_types
+
+
+@pytest.mark.asyncio
+async def test_batch_no_item_exceeds_2_needs_review_cards(db_session) -> None:
+    """No input item in a default-mode batch may produce more than 2 needs_review cards."""
+    import uuid as _uuid
+
+    session = SessionModel(id=str(_uuid.uuid4()), owner_id="owner-1")
+    db_session.add(session)
+
+    words = [
+        ("Antrag", "noun"),
+        ("warten", "verb_with_government"),
+        ("abhängig", "adjective_with_government"),
+        ("sich gewöhnen", "verb_with_government"),
+    ]
+    items = []
+    for word, wt in words:
+        item = InputItem(
+            id=str(_uuid.uuid4()),
+            session_id=session.id,
+            word=word,
+            word_type_override=wt,
+        )
+        db_session.add(item)
+        items.append(item)
+    await db_session.flush()
+
+    service = CardGenerationService(db=db_session, llm_provider=MockLLMProvider())
+    await service.generate_for_session(session.id, items)
+
+    all_cards = (await db_session.execute(select(GeneratedCard).where(GeneratedCard.session_id == session.id))).scalars().all()
+
+    for item in items:
+        item_cards = [c for c in all_cards if c.input_item_id == item.id and c.review_status == "needs_review"]
+        assert len(item_cards) <= 2, (
+            f"Item '{item.word}' produced {len(item_cards)} needs_review cards "
+            f"(max 2 allowed): {[c.card_type for c in item_cards]}"
+        )

@@ -117,7 +117,21 @@ class MockLLMProvider:
                         "back": "warten auf + Akkusativ\nIch warte auf den Bus.",
                         "warnings": [],
                         "confidence": 0.95,
-                    }
+                    },
+                    {
+                        "card_type": "verb_production",
+                        "preposition": "auf",
+                        "case": "Akkusativ",
+                        "object_reference_type": "thing",
+                        "source_sentence_ru": "Я жду автобус.",
+                        "target_sentence_de": "Ich warte auf den Bus.",
+                        "front_text": "Translate:\nЯ жду автобус.",
+                        "back_text": "Ich warte auf den Bus.",
+                        "front": "Translate:\nЯ жду автобус.",
+                        "back": "Ich warte auf den Bus.",
+                        "warnings": [],
+                        "confidence": 0.92,
+                    },
                 ],
             }
         if normalized == "gehen":
@@ -162,7 +176,21 @@ class MockLLMProvider:
                         "back": "abhängig von + Dativ",
                         "warnings": [],
                         "confidence": 0.95,
-                    }
+                    },
+                    {
+                        "card_type": "adj_production",
+                        "preposition": "von",
+                        "case": "Dativ",
+                        "object_reference_type": "abstract",
+                        "source_sentence_ru": "Он зависит от своих родителей.",
+                        "target_sentence_de": "Er ist von seinen Eltern abhängig.",
+                        "front_text": "Он зависит от своих родителей.",
+                        "back_text": "Er ist von seinen Eltern abhängig.",
+                        "front": "Он зависит от своих родителей.",
+                        "back": "Er ist von seinen Eltern abhängig.",
+                        "warnings": [],
+                        "confidence": 0.92,
+                    },
                 ],
             }
         if normalized == "antrag":
@@ -183,7 +211,20 @@ class MockLLMProvider:
                         "back": "der Antrag, die Anträge",
                         "warnings": [],
                         "confidence": 0.95,
-                    }
+                    },
+                    {
+                        "card_type": "noun_collocation",
+                        "collocation_text": "einen Antrag stellen",
+                        "collocation_slug": "antrag_stellen",
+                        "source_sentence_ru": "подать заявление",
+                        "target_sentence_de": "einen Antrag stellen",
+                        "front_text": "подать заявление",
+                        "back_text": "einen Antrag stellen",
+                        "front": "подать заявление",
+                        "back": "einen Antrag stellen",
+                        "warnings": [],
+                        "confidence": 0.93,
+                    },
                 ],
             }
         # Default fallback: treat unknown words as verb with government

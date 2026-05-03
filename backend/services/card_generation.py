@@ -10,7 +10,7 @@ from backend.config import settings
 from backend.domain.card_types import DEFAULT_CARD_TYPES, OPTIONAL_CARD_TYPES
 from backend.domain.models import GeneratedCard, GenerationJob, InputItem, ItemGenerationError
 from backend.domain.stable_id import compute_stable_id
-from backend.domain.statuses import CardReviewStatus, GenerationJobStatus
+from backend.domain.statuses import CardReviewStatus, CardType, GenerationJobStatus
 from backend.repositories.card_repository import CardRepository
 from backend.services.card_validation import validate_llm_response
 from backend.services.llm_mock_provider import MockLLMProvider
@@ -51,6 +51,28 @@ class CardGenerationService:
         if self._enabled_card_types is not None and card_type in self._enabled_card_types:
             return True
         return False
+
+    @staticmethod
+    def _apply_density_limit(cards: list[dict[str, object]], max_cards: int = 2) -> list[dict[str, object]]:
+        """Enforce per-item card density cap.
+
+        Rules:
+        - At most ``max_cards`` cards per input item.
+        - At most one ``noun_collocation`` card (the first one is kept).
+        Cards are assumed to be already filtered by type-enable rules.
+        """
+        result: list[dict[str, object]] = []
+        seen_noun_collocation = False
+        for card in cards:
+            if len(result) >= max_cards:
+                break
+            card_type = card.get("card_type")
+            if card_type == CardType.NOUN_COLLOCATION.value:
+                if seen_noun_collocation:
+                    continue
+                seen_noun_collocation = True
+            result.append(card)
+        return result
 
     async def generate_for_session(self, session_id: str, input_items: list[InputItem]) -> GenerationJob:
         job = GenerationJob(
@@ -97,9 +119,16 @@ class CardGenerationService:
                 if errors:
                     await self._record_error(job, item, "validation_error", "; ".join(errors), response)
                 word_type = response.get("detected_word_type", item.word_type_override or "")
-                for card_data in valid_cards:
-                    if not self._is_card_type_enabled(card_data["card_type"], word_type):
-                        continue
+                enabled_cards = [
+                    card_data for card_data in valid_cards
+                    if self._is_card_type_enabled(card_data["card_type"], word_type)
+                ]
+                # Density cap applies only in default mode (no explicit optional types enabled).
+                if self._enabled_card_types is None:
+                    density_capped_cards = self._apply_density_limit(enabled_cards)
+                else:
+                    density_capped_cards = enabled_cards
+                for card_data in density_capped_cards:
                     stable_id = compute_stable_id(
                         card_type=card_data["card_type"],
                         lemma=response["lemma"],
