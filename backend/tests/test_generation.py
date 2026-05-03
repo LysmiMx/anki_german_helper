@@ -657,3 +657,65 @@ def test_internal_word_type_enum_has_government_variants() -> None:
     assert "verb_without_government" in values
     assert "adjective_with_government" in values
     assert "adjective_without_government" in values
+
+
+# ---------------------------------------------------------------------------
+# Separable verb validation tests
+# ---------------------------------------------------------------------------
+
+def test_teilnehmen_rektion_card_passes_validation() -> None:
+    """teilnehmen is a separable verb: conjugated form 'nehme … teil' must pass
+    verb_rektion example validation even though 'teilnehmen' is not a substring."""
+    card = {
+        "card_type": "verb_rektion",
+        "preposition": "an",
+        "case": "Dativ",
+        "object_reference_type": "thing",
+        "source_sentence_ru": None,
+        "target_sentence_de": "Ich nehme an der Besprechung teil.",
+        "front": "teilnehmen ___ + welcher Kasus?",
+        "back": "teilnehmen an + Dativ\nIch nehme an der Besprechung teil.",
+        "front_text": "teilnehmen ___ + welcher Kasus?",
+        "back_text": "teilnehmen an + Dativ\nIch nehme an der Besprechung teil.",
+        "lemma": "teilnehmen",
+    }
+    errors = validate_card_output(card)
+    assert not errors, f"teilnehmen rektion should pass, got: {errors}"
+
+
+def test_aufhoeren_rektion_card_passes_validation() -> None:
+    """aufhören is separable: 'hört auf' must pass verb_rektion validation."""
+    card = {
+        "card_type": "verb_rektion",
+        "preposition": "mit",
+        "case": "Dativ",
+        "object_reference_type": "thing",
+        "source_sentence_ru": None,
+        "target_sentence_de": "Er hört mit dem Rauchen auf.",
+        "front": "aufhören ___ + welcher Kasus?",
+        "back": "aufhören mit + Dativ\nEr hört mit dem Rauchen auf.",
+        "front_text": "aufhören ___ + welcher Kasus?",
+        "back_text": "aufhören mit + Dativ\nEr hört mit dem Rauchen auf.",
+        "lemma": "aufhören",
+    }
+    errors = validate_card_output(card)
+    assert not errors, f"aufhören rektion should pass, got: {errors}"
+
+
+def test_unrelated_example_is_still_rejected() -> None:
+    """A verb_rektion example that contains a completely unrelated verb must still be rejected."""
+    card = {
+        "card_type": "verb_rektion",
+        "preposition": "an",
+        "case": "Dativ",
+        "object_reference_type": "thing",
+        "source_sentence_ru": None,
+        "target_sentence_de": "Ich esse einen Apfel.",
+        "front": "teilnehmen ___ + welcher Kasus?",
+        "back": "teilnehmen an + Dativ\nIch esse einen Apfel.",
+        "front_text": "teilnehmen ___ + welcher Kasus?",
+        "back_text": "teilnehmen an + Dativ\nIch esse einen Apfel.",
+        "lemma": "teilnehmen",
+    }
+    errors = validate_card_output(card)
+    assert errors, "Example with unrelated verb should be rejected"

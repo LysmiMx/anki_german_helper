@@ -129,7 +129,28 @@ def validate_card_output(card_data: dict) -> list[str]:
         # For reflexive verbs like "sich gewöhnen", extract the base verb "gewöhnen"
         base_verb = lemma_lower.removeprefix("sich ").strip()
         verb_stem = base_verb[:-2] if base_verb.endswith("en") else base_verb
-        if example and lemma and lemma_lower not in example.lower() and base_verb not in example.lower() and verb_stem not in example.lower():
+        # For separable verbs like "teilnehmen" → conjugated form splits into "nehme … teil".
+        # Also strip common separable prefixes (ab, an, auf, aus, bei, durch, ein, fort,
+        # her, hin, los, mit, nach, statt, teil, um, vor, weg, weiter, zu, zurück, zusammen)
+        # and check whether the remaining base stem appears in the example.
+        _SEP_PREFIXES = (
+            "zurück", "zusammen", "weiter", "statt", "fort", "durch",
+            "ab", "an", "auf", "aus", "bei", "ein", "her", "hin", "los",
+            "mit", "nach", "teil", "um", "vor", "weg", "zu",
+        )
+        base_without_prefix = base_verb
+        for _pfx in _SEP_PREFIXES:
+            if base_verb.startswith(_pfx) and len(base_verb) > len(_pfx):
+                base_without_prefix = base_verb[len(_pfx):]
+                break
+        inner_stem = base_without_prefix[:-2] if base_without_prefix.endswith("en") else base_without_prefix
+        example_lower = example.lower()
+        if example and lemma and (
+            lemma_lower not in example_lower
+            and base_verb not in example_lower
+            and verb_stem not in example_lower
+            and (len(inner_stem) < 3 or inner_stem not in example_lower)
+        ):
             errors.append(f"verb_rektion: example must contain the verb '{lemma}'")
 
     if card_type in (CardType.VERB_WO_QUESTION.value, CardType.VERB_DA_WORD.value):
