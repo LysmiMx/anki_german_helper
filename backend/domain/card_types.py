@@ -1,0 +1,154 @@
+import re
+
+from backend.domain.statuses import CardType, InternalWordType
+
+
+SUPPORTED_CARD_TYPES: tuple[CardType, ...] = tuple(CardType)
+
+# Card types generated in default mode (no extra user settings required).
+# Keys are InternalWordType values as returned by the LLM's detected_word_type field.
+DEFAULT_CARD_TYPES: dict[str, list[str]] = {
+    InternalWordType.VERB_WITH_GOVERNMENT.value: [
+        CardType.VERB_REKTION.value,
+        CardType.VERB_PRODUCTION.value,
+    ],
+    InternalWordType.VERB_WITHOUT_GOVERNMENT.value: [
+        CardType.VERB_PRODUCTION.value,
+    ],
+    InternalWordType.NOUN.value: [
+        CardType.NOUN_ARTICLE_PLURAL.value,
+        CardType.NOUN_COLLOCATION.value,
+    ],
+    InternalWordType.ADJECTIVE_WITH_GOVERNMENT.value: [
+        CardType.ADJ_REKTION.value,
+        CardType.ADJ_PRODUCTION.value,
+    ],
+    InternalWordType.ADJECTIVE_WITHOUT_GOVERNMENT.value: [
+        CardType.ADJ_PRODUCTION.value,
+    ],
+}
+
+# Card types that are opt-in: only generated when explicitly enabled via settings,
+# extended/grammar-drill session mode, or per-word manual request.
+OPTIONAL_CARD_TYPES: dict[str, list[str]] = {
+    InternalWordType.VERB_WITH_GOVERNMENT.value: [
+        CardType.VERB_WO_QUESTION.value,
+        CardType.VERB_DA_WORD.value,
+    ],
+}
+
+# Full set per word type (default + optional), kept for reference and LLM prompts.
+WORD_TYPE_TO_CARD_TYPES: dict[str, list[str]] = {
+    word_type: DEFAULT_CARD_TYPES.get(word_type, []) + OPTIONAL_CARD_TYPES.get(word_type, [])
+    for word_type in {wt.value for wt in InternalWordType}
+}
+
+VALID_CASES = {"Nominativ", "Akkusativ", "Dativ", "Genitiv"}
+VALID_ARTICLES = {"der", "die", "das"}
+VALID_OBJECT_REFERENCE_TYPES = {"person", "thing", "abstract", "unknown"}
+WO_DA_VALID_OBJECT_TYPES = {"thing", "abstract"}
+
+_GOVERNMENT_CARD_TYPES = {
+    CardType.VERB_REKTION.value,
+    CardType.VERB_WO_QUESTION.value,
+    CardType.VERB_DA_WORD.value,
+    CardType.ADJ_REKTION.value,
+    CardType.ADJ_PRODUCTION.value,
+}
+
+# Sentence card types whose `back` must be a proper German sentence, not a formula
+_SENTENCE_BACK_CARD_TYPES = {
+    CardType.VERB_PRODUCTION.value,
+    CardType.VERB_WO_QUESTION.value,
+    CardType.VERB_DA_WORD.value,
+    CardType.ADJ_PRODUCTION.value,
+}
+
+# Rektion formula pattern: "{verb/adj} {prep} + {Case}" — "+" is allowed only here
+_REKTION_FORMULA_RE = re.compile(r"^\S.+\s\S+\s\+\s(Nominativ|Akkusativ|Dativ|Genitiv)", re.IGNORECASE)
+
+
+def _check_sentence_back(card_type: str, back: str) -> list[str]:
+    """Validate that a sentence `back` field is a proper German sentence."""
+    errors: list[str] = []
+    if not back:
+        return errors
+
+    # Use only the first line (rektion cards have "formula\nexample" on separate lines)
+    first_line = back.split("\n")[0].strip()
+
+    # "+" is only allowed in rektion formula lines like "warten auf + Akkusativ"
+    if "+" in first_line and not _REKTION_FORMULA_RE.match(first_line):
+        errors.append(
+            f"{card_type}: back must not contain '+' as a word separator; "
+            f"use a complete German sentence. Got: {first_line!r}"
+        )
+
+    # First character must be uppercase (German sentences start with capital)
+    if first_line and first_line[0].islower():
+        errors.append(
+            f"{card_type}: back must start with a capital letter. Got: {first_line!r}"
+        )
+
+    return errors
+
+
+def validate_card_output(card_data: dict) -> list[str]:
+    """Validate one structured LLM card payload before StableID computation."""
+    errors: list[str] = []
+    card_type = card_data.get("card_type")
+
+    if "stable_id" in card_data:
+        errors.append("stable_id must not be provided by LLM; it is computed by the backend")
+
+    if card_type not in {card_type.value for card_type in CardType}:
+        errors.append(f"card_type must be one of {[card_type.value for card_type in CardType]}, got '{card_type}'")
+
+    if not card_data.get("front"):
+        errors.append("front is required")
+    if not card_data.get("back"):
+        errors.append("back is required")
+    if not card_data.get("front_text"):
+        errors.append("front_text is required")
+    if not card_data.get("back_text"):
+        errors.append("back_text is required")
+
+    if card_type in _GOVERNMENT_CARD_TYPES:
+        if not card_data.get("preposition"):
+            errors.append(f"{card_type}: preposition is required")
+        case = card_data.get("case")
+        if not case:
+            errors.append(f"{card_type}: case is required")
+        elif case not in VALID_CASES:
+            errors.append(f"{card_type}: case must be one of {VALID_CASES}, got '{case}'")
+
+    if card_type == CardType.VERB_REKTION.value:
+        example = card_data.get("target_sentence_de", "")
+        lemma = card_data.get("lemma", "")
+        lemma_lower = lemma.lower()
+        # For reflexive verbs like "sich gewöhnen", extract the base verb "gewöhnen"
+        base_verb = lemma_lower.removeprefix("sich ").strip()
+        verb_stem = base_verb[:-2] if base_verb.endswith("en") else base_verb
+        if example and lemma and lemma_lower not in example.lower() and base_verb not in example.lower() and verb_stem not in example.lower():
+            errors.append(f"verb_rektion: example must contain the verb '{lemma}'")
+
+    if card_type in (CardType.VERB_WO_QUESTION.value, CardType.VERB_DA_WORD.value):
+        obj_ref = card_data.get("object_reference_type")
+        if obj_ref not in WO_DA_VALID_OBJECT_TYPES:
+            errors.append(f"{card_type}: object_reference_type must be 'thing' or 'abstract', got '{obj_ref}'")
+
+    # Sentence back validation: no "+" separator, must start uppercase
+    if card_type in _SENTENCE_BACK_CARD_TYPES:
+        errors.extend(_check_sentence_back(card_type, card_data.get("back", "")))
+
+    if card_type == CardType.NOUN_ARTICLE_PLURAL.value:
+        article = card_data.get("article")
+        if article not in VALID_ARTICLES:
+            errors.append(f"noun_article_plural: article must be der/die/das, got '{article}'")
+        if not card_data.get("plural"):
+            errors.append("noun_article_plural: plural form is required")
+
+    if card_type == CardType.NOUN_COLLOCATION.value and not card_data.get("collocation_text"):
+        errors.append("noun_collocation: collocation_text is required")
+
+    return errors
