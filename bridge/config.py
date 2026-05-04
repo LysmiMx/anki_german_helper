@@ -10,7 +10,7 @@ class BridgeSettings(BaseSettings):
     # Backend connection
     backend_url: str = "http://localhost:8000"
     bridge_token: str = "dev-bridge-token"
-    bridge_id: str = "owner-bridge-local"
+    bridge_id: str = "my-bridge"
 
     # Local Anki
     target_deck: str = "Deutsch::Aktiver_Wortschatz"

@@ -162,11 +162,11 @@ def test_bridge_token(backend_url: str, bridge_token: str) -> dict[str, Any]:
     try:
         status, data = asyncio.run(_check())
         if status == 200:
-            recipient = data.get("recipient_name") or data.get("bridge_id") or "unknown"
+            user_label = data.get("user_name") or data.get("display_name") or data.get("bridge_id") or "unknown"
             return {
                 "name": "Bridge token",
                 "ok": True,
-                "message": f"Token valid. Recipient: {recipient}",
+                "message": f"Token valid. User: {user_label}",
             }
         elif status == 401:
             return {

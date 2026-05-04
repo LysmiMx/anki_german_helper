@@ -19,7 +19,7 @@ APP_NAME = "GermanAnkiHelperBridge"
 DEFAULTS: dict[str, Any] = {
     "backend_url": "",
     "bridge_token": "",
-    "bridge_id": "recipient-bridge-local",
+    "bridge_id": "bridge-local",
     "target_deck": "Deutsch::Aktiver_Wortschatz",
     "poll_interval_seconds": 30,
     "anki_connect_url": "http://localhost:8765",

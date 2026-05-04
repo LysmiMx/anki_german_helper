@@ -94,7 +94,7 @@ class _BridgeRunner:
         anki_url = cfg.get("anki_connect_url", "http://localhost:8765")
         target_deck = cfg.get("target_deck", "Deutsch::Aktiver_Wortschatz")
         poll_interval = int(cfg.get("poll_interval_seconds", 30))
-        bridge_id = cfg.get("bridge_id", "recipient-bridge")
+        bridge_id = cfg.get("bridge_id", "bridge-local")
 
         # Patch bridge.config so existing bridge modules pick up our values
         import bridge.config as bridge_cfg_module  # noqa: PLC0415
