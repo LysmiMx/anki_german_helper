@@ -26,6 +26,8 @@ export interface Card {
   source: string;
   tags: string[];
   review_status: 'needs_review' | 'approved' | 'rejected' | 'generation_failed';
+  sense_hint?: string | null;
+  meaning_hint_ru?: string | null;
 }
 
 export interface Job {

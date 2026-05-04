@@ -178,6 +178,12 @@ export default function ReviewPage() {
                     <div className="bg-gray-50 p-4 rounded-lg border">
                       <div className="text-xs text-gray-500 font-bold mb-2 uppercase tracking-wide">Front</div>
                       <div className="whitespace-pre-wrap">{card.front}</div>
+                      {(card.meaning_hint_ru || card.sense_hint) && (
+                        <div className="mt-2 text-sm text-gray-500 italic flex flex-col">
+                          {card.meaning_hint_ru && <div>{card.meaning_hint_ru}</div>}
+                          {card.sense_hint && <div>{card.sense_hint}</div>}
+                        </div>
+                      )}
                     </div>
                     <div className="bg-gray-50 p-4 rounded-lg border">
                       <div className="text-xs text-gray-500 font-bold mb-2 uppercase tracking-wide">Back</div>
