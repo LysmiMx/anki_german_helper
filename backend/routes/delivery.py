@@ -26,7 +26,7 @@ async def get_delivery_status(session_id: str, db: AsyncSession = Depends(get_db
                 "delivery_records": [
                     {
                         "delivery_id": record.id,
-                        "recipient_id": record.recipient_id,
+                        "recipient_user_id": record.recipient_user_id,
                         "status": record.delivery_status,
                         "attempt_count": record.attempt_count,
                         "error_message": record.error_message,

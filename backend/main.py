@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.routes import bridge_routes, cards, delivery, inputs, jobs, recipients, retry, send, sessions
+from backend.routes import bridge_routes, cards, delivery, inputs, jobs, users, retry, send, sessions
 
 
 class UTF8JSONResponse(JSONResponse):
@@ -52,7 +52,7 @@ app.include_router(send.router)
 app.include_router(delivery.router)
 app.include_router(bridge_routes.router)
 app.include_router(retry.router)
-app.include_router(recipients.router)
+app.include_router(users.router)
 
 
 @app.get("/health", tags=["system"])
