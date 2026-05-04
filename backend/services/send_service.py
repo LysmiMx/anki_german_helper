@@ -11,7 +11,7 @@ class SendService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def send_cards(self, card_ids: list[str], recipient_ids: list[str]) -> dict:
+    async def send_cards(self, card_ids: list[str], user_ids: list[str]) -> dict:
         result = await self.db.execute(select(GeneratedCard).where(GeneratedCard.id.in_(card_ids)))
         cards = result.scalars().all()
 
@@ -21,12 +21,12 @@ class SendService:
 
         created = 0
         for card in cards:
-            for recipient_id in recipient_ids:
+            for user_id in user_ids:
                 existing = (
                     await self.db.execute(
                         select(DeliveryRecord).where(
                             DeliveryRecord.card_id == card.id,
-                            DeliveryRecord.recipient_id == recipient_id,
+                            DeliveryRecord.recipient_user_id == user_id,
                         )
                     )
                 ).scalar_one_or_none()
@@ -37,7 +37,7 @@ class SendService:
                     DeliveryRecord(
                         id=str(uuid.uuid4()),
                         card_id=card.id,
-                        recipient_id=recipient_id,
+                        recipient_user_id=user_id,
                         delivery_status=DeliveryStatus.PENDING.value,
                         attempt_count=0,
                     )

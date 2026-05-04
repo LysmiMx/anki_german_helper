@@ -12,7 +12,7 @@ LEASE_MINUTES = 5
 
 async def claim_pending_records(
     db: AsyncSession,
-    recipient_id: str,
+    user_id: str,
     bridge_id: str,
     max_records: int = 10,
 ) -> list[dict]:
@@ -22,7 +22,7 @@ async def claim_pending_records(
     result = await db.execute(
         select(DeliveryRecord)
         .where(
-            DeliveryRecord.recipient_id == recipient_id,
+            DeliveryRecord.recipient_user_id == user_id,
             or_(
                 DeliveryRecord.delivery_status == DeliveryStatus.PENDING.value,
                 and_(
