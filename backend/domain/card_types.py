@@ -75,6 +75,27 @@ _SENTENCE_BACK_CARD_TYPES = {
 # Rektion formula pattern: "{verb/adj} {prep} + {Case}" — "+" is allowed only here
 _REKTION_FORMULA_RE = re.compile(r"^\S.+\s\S+\s\+\s(Nominativ|Akkusativ|Dativ|Genitiv)", re.IGNORECASE)
 
+# Whitelist of real German prepositions that can govern a case.
+# This is used to reject hallucinated "governments" like "keine + Akkusativ".
+# The list is intentionally broad — it includes all common prepositions plus
+# contracted forms. Additions are welcome; removals require careful thought.
+VALID_GERMAN_PREPOSITIONS: frozenset[str] = frozenset({
+    # Two-way prepositions (Wechselpräpositionen)
+    "an", "auf", "hinter", "in", "neben", "über", "unter", "vor", "zwischen",
+    # Akkusativ only
+    "bis", "durch", "entlang", "für", "gegen", "ohne", "um", "wider",
+    # Dativ only
+    "ab", "aus", "außer", "bei", "gegenüber", "mit", "nach", "seit",
+    "von", "zu", "zufolge",
+    # Genitiv
+    "anstatt", "aufgrund", "außerhalb", "innerhalb", "statt", "trotz",
+    "während", "wegen", "dank", "laut", "mithilfe", "anhand",
+    # Common contracted forms sometimes emitted as prepositions
+    "am", "ans", "aufs", "beim", "ins", "im", "vom", "zum", "zur",
+    # Occasional LLM outputs for phrasal government
+    "mit", "zu",
+})
+
 
 def _check_sentence_back(card_type: str, back: str) -> list[str]:
     """Validate that a sentence `back` field is a proper German sentence."""
@@ -162,7 +183,7 @@ def validate_card_output(card_data: dict) -> list[str]:
             errors.append(f"{card_type}: meaning_hint_ru is required")
 
     if card_type == CardType.VERB_REKTION.value:
-        example = card_data.get("target_sentence_de", "")
+        preposition = (card_data.get("preposition") or "").lower().strip()
         lemma = card_data.get("lemma", "")
         lemma_lower = lemma.lower()
         # For reflexive verbs like "sich gewöhnen", extract the base verb "gewöhnen"
@@ -183,10 +204,19 @@ def validate_card_output(card_data: dict) -> list[str]:
                 base_without_prefix = base_verb[len(_pfx):]
                 break
         inner_stem = base_without_prefix[:-2] if base_without_prefix.endswith("en") else base_without_prefix
+
+        # --- Fix: Reject non-preposition government values ---
+        # A preposition must be a real German preposition. Values like "keine", "nicht",
+        # determiners, adverbs, or other words are hallucinations and must be rejected.
+        if preposition and preposition not in VALID_GERMAN_PREPOSITIONS:
+            errors.append(
+                f"verb_rektion: '{preposition}' is not a valid German preposition "
+                f"(hallucinated government). Only real prepositions that govern a case are allowed."
+            )
+
         # Reject verb_rektion where the preposition is merely the verb's separable prefix,
         # not a real governed preposition. E.g. "mitteilen" starts with "mit" and "mit" is
         # in _SEP_PREFIXES → "mit + Dativ" is a false governance pattern.
-        preposition = (card_data.get("preposition") or "").lower().strip()
         if (
             preposition
             and preposition in _SEP_PREFIXES
@@ -197,12 +227,24 @@ def validate_card_output(card_data: dict) -> list[str]:
                 f"verb_rektion: preposition '{preposition}' is the separable prefix of "
                 f"'{lemma}', not a governed preposition"
             )
+
+        example = card_data.get("target_sentence_de", "")
         example_lower = example.lower()
+
+        # Check that the example sentence actually contains a form of the verb.
+        # We use several fallback checks in order of specificity:
+        #   1. Full lemma (e.g. "warten" in "Er will warten auf...")
+        #   2. Base verb without reflexive prefix (e.g. "warten" for "sich warten")
+        #   3. Verb stem (e.g. "wart" for "warten" → catches "warte", "wartet", etc.)
+        #   4. Inner stem after stripping separable prefix (e.g. "nehm" for "teilnehmen")
+        #   5. Minimum 3-char prefix of base verb (broadest fallback — catches short stems)
+        min_prefix = base_verb[:3] if len(base_verb) >= 3 else base_verb
         if example and lemma and (
             lemma_lower not in example_lower
             and base_verb not in example_lower
             and verb_stem not in example_lower
             and (len(inner_stem) < 3 or inner_stem not in example_lower)
+            and (len(min_prefix) < 3 or min_prefix not in example_lower)
         ):
             errors.append(f"verb_rektion: example must contain the verb '{lemma}'")
 
