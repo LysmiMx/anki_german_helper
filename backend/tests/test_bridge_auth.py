@@ -3,8 +3,8 @@ import uuid
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from backend.domain.models import Base, BridgeToken, Recipient
-from backend.services.bridge_auth import get_recipient_from_token, hash_token
+from backend.domain.models import Base, BridgeToken, User
+from backend.services.bridge_auth import get_user_from_token, hash_token
 
 
 @pytest.fixture
@@ -24,41 +24,61 @@ async def db_session(engine):
 
 
 @pytest.mark.asyncio
-async def test_valid_token_returns_recipient_id(db_session) -> None:
-    recipient = Recipient(id=str(uuid.uuid4()), display_name="Owner")
-    db_session.add(recipient)
+async def test_valid_token_returns_user_principal(db_session) -> None:
+    user = User(id=str(uuid.uuid4()), display_name="Maxim")
+    db_session.add(user)
     db_session.add(
         BridgeToken(
             id=str(uuid.uuid4()),
             token_hash=hash_token("mytoken"),
-            recipient_id=recipient.id,
+            user_id=user.id,
             bridge_id="bridge-1",
             is_active=True,
         )
     )
     await db_session.commit()
 
-    assert await get_recipient_from_token(db_session, "mytoken") == recipient.id
+    assert await get_user_from_token(db_session, "mytoken") == {"user_id": user.id, "bridge_id": "bridge-1"}
 
 
 @pytest.mark.asyncio
-async def test_invalid_token_returns_none(db_session) -> None:
-    assert await get_recipient_from_token(db_session, "wrongtoken") is None
-
-
-@pytest.mark.asyncio
-async def test_inactive_token_returns_none(db_session) -> None:
-    recipient = Recipient(id=str(uuid.uuid4()), display_name="Owner")
-    db_session.add(recipient)
+async def test_valid_token_returns_bridge_id(db_session) -> None:
+    user = User(id=str(uuid.uuid4()), display_name="Alex")
+    db_session.add(user)
     db_session.add(
         BridgeToken(
             id=str(uuid.uuid4()),
             token_hash=hash_token("mytoken"),
-            recipient_id=recipient.id,
+            user_id=user.id,
+            bridge_id="bridge-1",
+            is_active=True,
+        )
+    )
+    await db_session.commit()
+
+    result = await get_user_from_token(db_session, "mytoken")
+    assert result is not None
+    assert result["bridge_id"] == "bridge-1"
+
+
+@pytest.mark.asyncio
+async def test_invalid_token_returns_none(db_session) -> None:
+    assert await get_user_from_token(db_session, "wrongtoken") is None
+
+
+@pytest.mark.asyncio
+async def test_inactive_token_returns_none(db_session) -> None:
+    user = User(id=str(uuid.uuid4()), display_name="Maxim")
+    db_session.add(user)
+    db_session.add(
+        BridgeToken(
+            id=str(uuid.uuid4()),
+            token_hash=hash_token("mytoken"),
+            user_id=user.id,
             bridge_id="bridge-1",
             is_active=False,
         )
     )
     await db_session.commit()
 
-    assert await get_recipient_from_token(db_session, "mytoken") is None
+    assert await get_user_from_token(db_session, "mytoken") is None

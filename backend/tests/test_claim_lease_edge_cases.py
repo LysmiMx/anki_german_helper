@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from backend.domain.models import Base, DeliveryRecord, GeneratedCard, InputItem, Recipient
+from backend.domain.models import Base, DeliveryRecord, GeneratedCard, InputItem, User
 from backend.domain.models import Session as SessionModel
 from backend.domain.statuses import CardReviewStatus, DeliveryStatus
 from backend.services.claim_lease import claim_pending_records
@@ -26,15 +26,15 @@ async def db_session(engine):
         yield session
 
 
-async def create_recipient(db_session) -> Recipient:
-    recipient = Recipient(id=str(uuid.uuid4()), display_name="Owner")
-    db_session.add(recipient)
+async def create_user(db_session) -> User:
+    user = User(id=str(uuid.uuid4()), display_name="Maxim")
+    db_session.add(user)
     await db_session.commit()
-    return recipient
+    return user
 
 
 async def create_card(db_session) -> GeneratedCard:
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="user-1")
     db_session.add(session)
     await db_session.flush()
     item = InputItem(id=str(uuid.uuid4()), session_id=session.id, word="warten")
@@ -59,7 +59,7 @@ async def create_card(db_session) -> GeneratedCard:
 
 async def create_delivery_record(
     db_session,
-    recipient_id: str,
+    recipient_user_id: str,
     delivery_status: str = DeliveryStatus.PENDING.value,
     claim_lease_expires_at: datetime | None = None,
     attempt_count: int = 0,
@@ -69,7 +69,7 @@ async def create_delivery_record(
     record = DeliveryRecord(
         id=str(uuid.uuid4()),
         card_id=card.id,
-        recipient_id=recipient_id,
+        recipient_user_id=recipient_user_id,
         delivery_status=delivery_status,
         claimed_by_bridge_id=claimed_by_bridge_id,
         claim_lease_expires_at=claim_lease_expires_at,
@@ -81,17 +81,17 @@ async def create_delivery_record(
 
 
 async def test_expired_lease_can_be_reclaimed(db_session) -> None:
-    recipient = await create_recipient(db_session)
+    user = await create_user(db_session)
     record = await create_delivery_record(
         db_session,
-        recipient.id,
+        user.id,
         delivery_status=DeliveryStatus.IMPORTING.value,
         claim_lease_expires_at=datetime.now(timezone.utc) - timedelta(minutes=10),
         attempt_count=1,
         claimed_by_bridge_id="old-bridge",
     )
 
-    claimed = await claim_pending_records(db_session, recipient.id, "new-bridge")
+    claimed = await claim_pending_records(db_session, user.id, "new-bridge")
     await db_session.refresh(record)
 
     assert [item["delivery_id"] for item in claimed] == [record.id]
@@ -101,60 +101,60 @@ async def test_expired_lease_can_be_reclaimed(db_session) -> None:
 
 
 async def test_non_expired_lease_blocks_claim(db_session) -> None:
-    recipient = await create_recipient(db_session)
+    user = await create_user(db_session)
     await create_delivery_record(
         db_session,
-        recipient.id,
+        user.id,
         delivery_status=DeliveryStatus.IMPORTING.value,
         claim_lease_expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
         attempt_count=1,
         claimed_by_bridge_id="old-bridge",
     )
 
-    assert await claim_pending_records(db_session, recipient.id, "new-bridge") == []
+    assert await claim_pending_records(db_session, user.id, "new-bridge") == []
 
 
 async def test_claim_increments_attempt_count(db_session) -> None:
-    recipient = await create_recipient(db_session)
-    record = await create_delivery_record(db_session, recipient.id, attempt_count=0)
+    user = await create_user(db_session)
+    record = await create_delivery_record(db_session, user.id, attempt_count=0)
 
-    await claim_pending_records(db_session, recipient.id, "bridge-1")
+    await claim_pending_records(db_session, user.id, "bridge-1")
     await db_session.refresh(record)
     assert record.attempt_count == 1
 
     record.claim_lease_expires_at = datetime.now(timezone.utc) - timedelta(minutes=10)
     await db_session.commit()
-    await claim_pending_records(db_session, recipient.id, "bridge-2")
+    await claim_pending_records(db_session, user.id, "bridge-2")
     await db_session.refresh(record)
 
     assert record.attempt_count == 2
 
 
 async def test_claim_stamps_bridge_id(db_session) -> None:
-    recipient = await create_recipient(db_session)
-    record = await create_delivery_record(db_session, recipient.id)
+    user = await create_user(db_session)
+    record = await create_delivery_record(db_session, user.id)
 
-    await claim_pending_records(db_session, recipient.id, "test-bridge")
+    await claim_pending_records(db_session, user.id, "test-bridge")
     await db_session.refresh(record)
 
     assert record.claimed_by_bridge_id == "test-bridge"
 
 
 async def test_multiple_pending_records_all_claimed(db_session) -> None:
-    recipient = await create_recipient(db_session)
-    records = [await create_delivery_record(db_session, recipient.id) for _ in range(3)]
+    user = await create_user(db_session)
+    records = [await create_delivery_record(db_session, user.id) for _ in range(3)]
 
-    claimed = await claim_pending_records(db_session, recipient.id, "bridge-1", max_records=10)
+    claimed = await claim_pending_records(db_session, user.id, "bridge-1", max_records=10)
 
     assert {item["delivery_id"] for item in claimed} == {record.id for record in records}
     assert len(claimed) == 3
 
 
 async def test_claim_respects_max_records_limit(db_session) -> None:
-    recipient = await create_recipient(db_session)
+    user = await create_user(db_session)
     for _ in range(5):
-        await create_delivery_record(db_session, recipient.id)
+        await create_delivery_record(db_session, user.id)
 
-    claimed = await claim_pending_records(db_session, recipient.id, "bridge-1", max_records=2)
+    claimed = await claim_pending_records(db_session, user.id, "bridge-1", max_records=2)
 
     assert len(claimed) == 2

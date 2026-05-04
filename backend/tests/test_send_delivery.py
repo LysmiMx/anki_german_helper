@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from backend.domain.models import Base, DeliveryRecord, GeneratedCard, InputItem, Recipient
+from backend.domain.models import Base, DeliveryRecord, GeneratedCard, InputItem, User
 from backend.domain.models import Session as SessionModel
 from backend.domain.statuses import CardReviewStatus, DeliveryStatus
 from backend.routes.bridge_routes import ResultReport, report_result
@@ -31,16 +31,16 @@ async def db_session(engine):
 
 
 @pytest.fixture
-async def recipient(db_session):
-    recipient = Recipient(id=str(uuid.uuid4()), display_name="Owner")
-    db_session.add(recipient)
+async def maxim_user(db_session):
+    user = User(id=str(uuid.uuid4()), display_name="Maxim")
+    db_session.add(user)
     await db_session.commit()
-    return recipient
+    return user
 
 
 @pytest.fixture
 async def sample_card(db_session):
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="user-1")
     db_session.add(session)
     await db_session.flush()
     item = InputItem(id=str(uuid.uuid4()), session_id=session.id, word="warten")
@@ -70,34 +70,34 @@ async def delivery_records(db_session, card_id: str) -> list[DeliveryRecord]:
 
 
 @pytest.mark.asyncio
-async def test_send_approved_card_creates_delivery_record(db_session, sample_card, recipient) -> None:
+async def test_send_approved_card_creates_delivery_record(db_session, sample_card, maxim_user) -> None:
     sample_card.review_status = CardReviewStatus.APPROVED.value
     await db_session.commit()
 
-    result = await SendService(db_session).send_cards([sample_card.id], [recipient.id])
+    result = await SendService(db_session).send_cards([sample_card.id], [maxim_user.id])
     records = await delivery_records(db_session, sample_card.id)
 
     assert result == {"created_delivery_records": 1}
     assert len(records) == 1
     assert records[0].delivery_status == DeliveryStatus.PENDING.value
-    assert records[0].recipient_id == recipient.id
+    assert records[0].recipient_user_id == maxim_user.id
 
 
 @pytest.mark.asyncio
-async def test_send_unapproved_card_raises_value_error(db_session, sample_card, recipient) -> None:
+async def test_send_unapproved_card_raises_value_error(db_session, sample_card, maxim_user) -> None:
     with pytest.raises(ValueError):
-        await SendService(db_session).send_cards([sample_card.id], [recipient.id])
+        await SendService(db_session).send_cards([sample_card.id], [maxim_user.id])
 
     assert await delivery_records(db_session, sample_card.id) == []
 
 
 @pytest.mark.asyncio
-async def test_send_idempotent(db_session, sample_card, recipient) -> None:
+async def test_send_idempotent(db_session, sample_card, maxim_user) -> None:
     sample_card.review_status = CardReviewStatus.APPROVED.value
     await db_session.commit()
 
-    first = await SendService(db_session).send_cards([sample_card.id], [recipient.id])
-    second = await SendService(db_session).send_cards([sample_card.id], [recipient.id])
+    first = await SendService(db_session).send_cards([sample_card.id], [maxim_user.id])
+    second = await SendService(db_session).send_cards([sample_card.id], [maxim_user.id])
     records = await delivery_records(db_session, sample_card.id)
 
     assert first == {"created_delivery_records": 1}
@@ -106,19 +106,19 @@ async def test_send_idempotent(db_session, sample_card, recipient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_claim_returns_pending_records(db_session, sample_card, recipient) -> None:
+async def test_claim_returns_pending_records(db_session, sample_card, maxim_user) -> None:
     sample_card.review_status = CardReviewStatus.APPROVED.value
     record = DeliveryRecord(
         id=str(uuid.uuid4()),
         card_id=sample_card.id,
-        recipient_id=recipient.id,
+        recipient_user_id=maxim_user.id,
         delivery_status=DeliveryStatus.PENDING.value,
         attempt_count=0,
     )
     db_session.add(record)
     await db_session.commit()
 
-    claimed = await claim_pending_records(db_session, recipient.id, "bridge-1")
+    claimed = await claim_pending_records(db_session, maxim_user.id, "bridge-1")
     await db_session.refresh(record)
 
     assert len(claimed) == 1
@@ -129,11 +129,11 @@ async def test_claim_returns_pending_records(db_session, sample_card, recipient)
 
 
 @pytest.mark.asyncio
-async def test_claim_does_not_return_non_expired_importing(db_session, sample_card, recipient) -> None:
+async def test_claim_does_not_return_non_expired_importing(db_session, sample_card, maxim_user) -> None:
     record = DeliveryRecord(
         id=str(uuid.uuid4()),
         card_id=sample_card.id,
-        recipient_id=recipient.id,
+        recipient_user_id=maxim_user.id,
         delivery_status=DeliveryStatus.IMPORTING.value,
         claimed_by_bridge_id="bridge-1",
         claim_lease_expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
@@ -142,16 +142,16 @@ async def test_claim_does_not_return_non_expired_importing(db_session, sample_ca
     db_session.add(record)
     await db_session.commit()
 
-    assert await claim_pending_records(db_session, recipient.id, "bridge-2") == []
+    assert await claim_pending_records(db_session, maxim_user.id, "bridge-2") == []
 
 
 @pytest.mark.asyncio
-async def test_result_imported_updates_status(db_session, sample_card, recipient) -> None:
+async def test_result_imported_updates_status(db_session, sample_card, maxim_user) -> None:
     sample_card.review_status = CardReviewStatus.APPROVED.value
     record = DeliveryRecord(
         id=str(uuid.uuid4()),
         card_id=sample_card.id,
-        recipient_id=recipient.id,
+        recipient_user_id=maxim_user.id,
         delivery_status=DeliveryStatus.IMPORTING.value,
         attempt_count=1,
     )
@@ -160,7 +160,7 @@ async def test_result_imported_updates_status(db_session, sample_card, recipient
 
     result = await report_result(
         ResultReport(delivery_id=record.id, outcome="imported", stable_id=sample_card.stable_id),
-        recipient_id=recipient.id,
+        principal={"user_id": maxim_user.id, "bridge_id": "bridge-1"},
         db=db_session,
     )
     await db_session.refresh(record)
@@ -172,11 +172,11 @@ async def test_result_imported_updates_status(db_session, sample_card, recipient
 
 
 @pytest.mark.asyncio
-async def test_retry_failed_to_pending(db_session, sample_card, recipient) -> None:
+async def test_retry_failed_to_pending(db_session, sample_card, maxim_user) -> None:
     record = DeliveryRecord(
         id=str(uuid.uuid4()),
         card_id=sample_card.id,
-        recipient_id=recipient.id,
+        recipient_user_id=maxim_user.id,
         delivery_status=DeliveryStatus.FAILED.value,
         attempt_count=1,
         error_message="boom",
