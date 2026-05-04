@@ -11,7 +11,7 @@ class DomainModel(BaseModel):
 
 class Session(DomainModel):
     id: UUID
-    owner_id: UUID
+    created_by_user_id: UUID
     status: str
     created_at: datetime
     updated_at: datetime
@@ -41,10 +41,9 @@ class GeneratedCard(DomainModel):
     updated_at: datetime
 
 
-class Recipient(DomainModel):
+class User(DomainModel):
     id: UUID
     display_name: str
-    is_owner: bool
     is_active: bool
     default_deck: Optional[str] = None
     created_at: datetime
@@ -53,7 +52,8 @@ class Recipient(DomainModel):
 class DeliveryRecord(DomainModel):
     id: UUID
     card_id: UUID
-    recipient_id: UUID
+    recipient_user_id: UUID
+    target_bridge_id: Optional[UUID] = None
     delivery_status: str
     claimed_by_bridge_id: Optional[str] = None
     claim_lease_expires_at: Optional[datetime] = None
@@ -65,8 +65,16 @@ class DeliveryRecord(DomainModel):
 
 class BridgeToken(DomainModel):
     id: UUID
-    recipient_id: UUID
+    user_id: UUID
     token_hash: str
+    bridge_id: Optional[str] = None
+    is_active: bool
+    created_at: datetime
+
+
+class Bridge(DomainModel):
+    id: UUID
+    user_id: UUID
     bridge_id: Optional[str] = None
     is_active: bool
     created_at: datetime
@@ -95,7 +103,7 @@ class ItemError(DomainModel):
 
 class Settings(DomainModel):
     id: UUID
-    owner_id: UUID
+    user_id: UUID
     username: str
     default_deck: Optional[str] = None
     language: str
