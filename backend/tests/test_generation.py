@@ -349,21 +349,23 @@ async def test_malformed_card_does_not_block_valid_cards(db_session) -> None:
                 "detected_word_type": "verb_with_government",
                 "lemma": "sich gewöhnen",
                 "cards": [
-                    {
-                        # Valid verb_rektion
-                        "card_type": "verb_rektion",
-                        "preposition": "an",
-                        "case": "Akkusativ",
-                        "object_reference_type": "thing",
-                        "source_sentence_ru": None,
-                        "target_sentence_de": "Ich gewöhne mich langsam an das neue Leben.",
-                        "front_text": "sich gewöhnen ___ + welcher Kasus?",
-                        "back_text": "sich gewöhnen an + Akkusativ\nIch gewöhne mich langsam an das neue Leben.",
-                        "front": "sich gewöhnen ___ + welcher Kasus?",
-                        "back": "sich gewöhnen an + Akkusativ\nIch gewöhne mich langsam an das neue Leben.",
-                        "warnings": [],
-                        "confidence": 0.95,
-                    },
+                        {
+                            # Valid verb_rektion
+                            "card_type": "verb_rektion",
+                            "preposition": "an",
+                            "case": "Akkusativ",
+                            "sense_hint": "to get used to sth",
+                            "meaning_hint_ru": "привыкать к чему-либо",
+                            "object_reference_type": "thing",
+                            "source_sentence_ru": None,
+                            "target_sentence_de": "Ich gewöhne mich langsam an das neue Leben.",
+                            "front_text": "sich gewöhnen (привыкать к чему-либо) ___ + welcher Kasus?",
+                            "back_text": "sich gewöhnen an + Akkusativ\nIch gewöhne mich langsam an das neue Leben.",
+                            "front": "sich gewöhnen (привыкать к чему-либо) ___ + welcher Kasus?",
+                            "back": "sich gewöhnen an + Akkusativ\nIch gewöhne mich langsam an das neue Leben.",
+                            "warnings": [],
+                            "confidence": 0.95,
+                        },
                     {
                         # Malformed: wo_question with person reference — should be rejected by validation
                         "card_type": "verb_wo_question",
@@ -440,9 +442,11 @@ async def test_partial_batch_failure(db_session) -> None:
                             "card_type": "verb_rektion",
                             "preposition": "auf",
                             "case": "Akkusativ",
-                            "front": f"{word} ___ + welcher Kasus?",
+                            "sense_hint": "to wait for",
+                            "meaning_hint_ru": "ждать чего-либо",
+                            "front": f"{word} (ждать чего-либо) ___ + welcher Kasus?",
                             "back": f"{word} auf + Akkusativ",
-                            "front_text": f"{word} ___ + welcher Kasus?",
+                            "front_text": f"{word} (ждать чего-либо) ___ + welcher Kasus?",
                             "back_text": f"{word} auf + Akkusativ",
                         }
                     ],
@@ -488,6 +492,8 @@ def _base_card(card_type: str, back: str, front: str = "Front") -> dict:
         "card_type": card_type,
         "preposition": "an",
         "case": "Akkusativ",
+        "sense_hint": "to get used to sth",
+        "meaning_hint_ru": "привыкать к чему-либо",
         "object_reference_type": "abstract",
         "source_sentence_ru": "Я к этому привыкаю.",
         "target_sentence_de": back,
@@ -527,6 +533,8 @@ def test_rektion_formula_plus_is_allowed() -> None:
         "card_type": "verb_rektion",
         "preposition": "an",
         "case": "Akkusativ",
+        "sense_hint": "to get used to sth",
+        "meaning_hint_ru": "привыкать к чему-либо",
         "object_reference_type": "thing",
         "source_sentence_ru": None,
         "target_sentence_de": "Ich gewöhne mich langsam an das neue Leben.",
@@ -778,12 +786,14 @@ def test_teilnehmen_rektion_card_passes_validation() -> None:
         "card_type": "verb_rektion",
         "preposition": "an",
         "case": "Dativ",
+        "sense_hint": "to participate in sth",
+        "meaning_hint_ru": "участвовать в чём-либо",
         "object_reference_type": "thing",
         "source_sentence_ru": None,
         "target_sentence_de": "Ich nehme an der Besprechung teil.",
-        "front": "teilnehmen ___ + welcher Kasus?",
+        "front": "teilnehmen (участвовать в чём-либо) ___ + welcher Kasus?",
         "back": "teilnehmen an + Dativ\nIch nehme an der Besprechung teil.",
-        "front_text": "teilnehmen ___ + welcher Kasus?",
+        "front_text": "teilnehmen (участвовать в чём-либо) ___ + welcher Kasus?",
         "back_text": "teilnehmen an + Dativ\nIch nehme an der Besprechung teil.",
         "lemma": "teilnehmen",
     }
@@ -797,12 +807,14 @@ def test_aufhoeren_rektion_card_passes_validation() -> None:
         "card_type": "verb_rektion",
         "preposition": "mit",
         "case": "Dativ",
+        "sense_hint": "to stop doing sth",
+        "meaning_hint_ru": "прекращать что-либо делать",
         "object_reference_type": "thing",
         "source_sentence_ru": None,
         "target_sentence_de": "Er hört mit dem Rauchen auf.",
-        "front": "aufhören ___ + welcher Kasus?",
+        "front": "aufhören (прекращать что-либо делать) ___ + welcher Kasus?",
         "back": "aufhören mit + Dativ\nEr hört mit dem Rauchen auf.",
-        "front_text": "aufhören ___ + welcher Kasus?",
+        "front_text": "aufhören (прекращать что-либо делать) ___ + welcher Kasus?",
         "back_text": "aufhören mit + Dativ\nEr hört mit dem Rauchen auf.",
         "lemma": "aufhören",
     }
@@ -817,12 +829,14 @@ def test_mitteilen_prefix_preposition_is_rejected() -> None:
         "card_type": "verb_rektion",
         "preposition": "mit",
         "case": "Dativ",
+        "sense_hint": "to inform",
+        "meaning_hint_ru": "сообщать",
         "object_reference_type": "person",
         "source_sentence_ru": None,
         "target_sentence_de": "Er teilt ihr die Neuigkeit mit.",
-        "front": "mitteilen ___ + welcher Kasus?",
+        "front": "mitteilen (сообщать) ___ + welcher Kasus?",
         "back": "mitteilen mit + Dativ\nEr teilt ihr die Neuigkeit mit.",
-        "front_text": "mitteilen ___ + welcher Kasus?",
+        "front_text": "mitteilen (сообщать) ___ + welcher Kasus?",
         "back_text": "mitteilen mit + Dativ\nEr teilt ihr die Neuigkeit mit.",
         "lemma": "mitteilen",
     }
@@ -837,12 +851,14 @@ def test_unrelated_example_is_still_rejected() -> None:
         "card_type": "verb_rektion",
         "preposition": "an",
         "case": "Dativ",
+        "sense_hint": "to participate in sth",
+        "meaning_hint_ru": "участвовать в чём-либо",
         "object_reference_type": "thing",
         "source_sentence_ru": None,
         "target_sentence_de": "Ich esse einen Apfel.",
-        "front": "teilnehmen ___ + welcher Kasus?",
+        "front": "teilnehmen (участвовать в чём-либо) ___ + welcher Kasus?",
         "back": "teilnehmen an + Dativ\nIch esse einen Apfel.",
-        "front_text": "teilnehmen ___ + welcher Kasus?",
+        "front_text": "teilnehmen (участвовать в чём-либо) ___ + welcher Kasus?",
         "back_text": "teilnehmen an + Dativ\nIch esse einen Apfel.",
         "lemma": "teilnehmen",
     }
@@ -851,7 +867,112 @@ def test_unrelated_example_is_still_rejected() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Default density cap regression tests (max 2 cards per input item)
+# Sense-hint validation tests (Rule 7 enforcement)
+# ---------------------------------------------------------------------------
+
+def test_verb_rektion_missing_sense_hint_is_rejected() -> None:
+    """verb_rektion cards must carry sense_hint and meaning_hint_ru (Rule 7)."""
+    card = {
+        "card_type": "verb_rektion",
+        "preposition": "auf",
+        "case": "Akkusativ",
+        # No sense_hint or meaning_hint_ru
+        "object_reference_type": "thing",
+        "source_sentence_ru": None,
+        "target_sentence_de": "Ich warte auf den Bus.",
+        "front": "warten ___ + welcher Kasus?",
+        "back": "warten auf + Akkusativ\nIch warte auf den Bus.",
+        "front_text": "warten ___ + welcher Kasus?",
+        "back_text": "warten auf + Akkusativ\nIch warte auf den Bus.",
+        "lemma": "warten",
+    }
+    errors = validate_card_output(card)
+    assert any("sense_hint" in e for e in errors), f"Expected sense_hint error, got: {errors}"
+    assert any("meaning_hint_ru" in e for e in errors), f"Expected meaning_hint_ru error, got: {errors}"
+
+
+def test_verb_production_missing_sense_hint_is_rejected() -> None:
+    """Governed verb_production cards (with preposition) must carry sense_hint and meaning_hint_ru."""
+    card = {
+        "card_type": "verb_production",
+        "preposition": "auf",
+        "case": "Akkusativ",
+        # No sense_hint or meaning_hint_ru
+        "object_reference_type": "thing",
+        "source_sentence_ru": "Я жду автобус.",
+        "target_sentence_de": "Ich warte auf den Bus.",
+        "front": "Translate:\nЯ жду автобус.",
+        "back": "Ich warte auf den Bus.",
+        "front_text": "Translate:\nЯ жду автобус.",
+        "back_text": "Ich warte auf den Bus.",
+        "lemma": "warten",
+    }
+    errors = validate_card_output(card)
+    assert any("sense_hint" in e for e in errors), f"Expected sense_hint error, got: {errors}"
+    assert any("meaning_hint_ru" in e for e in errors), f"Expected meaning_hint_ru error, got: {errors}"
+
+
+def test_verb_production_without_preposition_does_not_require_sense_hint() -> None:
+    """verb_production cards without preposition (ungoverned verbs) do not require sense_hint."""
+    card = {
+        "card_type": "verb_production",
+        "preposition": None,
+        "case": None,
+        "object_reference_type": "thing",
+        "source_sentence_ru": "Я иду домой.",
+        "target_sentence_de": "Ich gehe nach Hause.",
+        "front": "Translate:\nЯ иду домой.",
+        "back": "Ich gehe nach Hause.",
+        "front_text": "Translate:\nЯ иду домой.",
+        "back_text": "Ich gehe nach Hause.",
+        "lemma": "gehen",
+    }
+    errors = validate_card_output(card)
+    assert not errors, f"Ungoverned verb_production should pass without sense_hint, got: {errors}"
+
+
+def test_verb_production_preposition_without_case_is_rejected() -> None:
+    """verb_production must have both preposition+case or neither."""
+    card = {
+        "card_type": "verb_production",
+        "preposition": "auf",
+        "case": None,  # case missing while preposition is set
+        "sense_hint": "to wait for",
+        "meaning_hint_ru": "ждать чего-либо",
+        "object_reference_type": "thing",
+        "source_sentence_ru": "Я жду автобус.",
+        "target_sentence_de": "Ich warte auf den Bus.",
+        "front": "Translate:\nЯ жду автобус.",
+        "back": "Ich warte auf den Bus.",
+        "front_text": "Translate:\nЯ жду автобус.",
+        "back_text": "Ich warte auf den Bus.",
+        "lemma": "warten",
+    }
+    errors = validate_card_output(card)
+    assert any("both be present or both absent" in e for e in errors), (
+        f"Expected preposition/case mismatch error, got: {errors}"
+    )
+
+
+def test_adj_rektion_missing_sense_hint_is_rejected() -> None:
+    """adj_rektion cards must carry sense_hint and meaning_hint_ru."""
+    card = {
+        "card_type": "adj_rektion",
+        "preposition": "von",
+        "case": "Dativ",
+        # No sense_hint or meaning_hint_ru
+        "object_reference_type": "abstract",
+        "source_sentence_ru": None,
+        "target_sentence_de": "Er ist von seinen Eltern abhängig.",
+        "front": "abhängig ___ + welcher Kasus?",
+        "back": "abhängig von + Dativ",
+        "front_text": "abhängig ___ + welcher Kasus?",
+        "back_text": "abhängig von + Dativ",
+        "lemma": "abhängig",
+    }
+    errors = validate_card_output(card)
+    assert any("sense_hint" in e for e in errors), f"Expected sense_hint error, got: {errors}"
+    assert any("meaning_hint_ru" in e for e in errors), f"Expected meaning_hint_ru error, got: {errors}"
 # ---------------------------------------------------------------------------
 
 def _make_session_and_item(db_session, word: str, word_type: str | None = None):
