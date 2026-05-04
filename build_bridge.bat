@@ -22,14 +22,14 @@ python --version
 python -c "import PyInstaller" >nul 2>&1
 if errorlevel 1 (
     echo Installing PyInstaller...
-    pip install pyinstaller
+    python -m pip install pyinstaller
 )
 
 :: Install bridge dependencies
 echo.
 echo Installing dependencies...
-pip install -r requirements.txt
-pip install pystray pillow
+python -m pip install -r requirements.txt
+python -m pip install pystray pillow
 
 :: Clean previous build
 echo.
@@ -40,7 +40,7 @@ if exist "build\GermanAnkiHelperBridge" rmdir /s /q "build\GermanAnkiHelperBridg
 :: Build
 echo.
 echo Running PyInstaller...
-pyinstaller bridge_dist.spec --noconfirm
+python -m PyInstaller bridge_dist.spec --noconfirm
 
 if errorlevel 1 (
     echo.

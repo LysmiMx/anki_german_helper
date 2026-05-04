@@ -126,5 +126,5 @@ Manual build command:
 
 ```bash
 pip install pyinstaller pystray pillow
-pyinstaller bridge_dist.spec --noconfirm
+python -m PyInstaller bridge_dist.spec --noconfirm
 ```
