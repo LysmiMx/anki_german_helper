@@ -27,6 +27,23 @@ def _build_default_provider() -> LLMProvider:
     return MockLLMProvider()
 
 
+def _provider_source_label(provider: LLMProvider) -> str:
+    """Return a source label that identifies the actual provider and model used.
+
+    - Real OpenAI provider → "openai:<model>"
+    - Mock provider → "mock"
+    - Unknown → "unknown"
+    """
+    provider_type = type(provider).__name__
+    if provider_type == "OpenAILLMProvider":
+        # Access the model attribute set in __init__
+        model = getattr(provider, "_model", "unknown")
+        return f"openai:{model}"
+    if provider_type == "MockLLMProvider":
+        return "mock"
+    return f"{provider_type.lower()}"
+
+
 class CardGenerationService:
     def __init__(
         self,
@@ -36,6 +53,7 @@ class CardGenerationService:
     ) -> None:
         self.db = db
         self.llm_provider = llm_provider or _build_default_provider()
+        self._source_label = _provider_source_label(self.llm_provider)
         self.cards = CardRepository(db)
         # None → use defaults only. Pass an explicit set to enable optional types.
         self._enabled_card_types: set[str] | None = enabled_card_types
@@ -226,7 +244,7 @@ class CardGenerationService:
                             front=card_data["front"],
                             back=card_data["back"],
                             review_status=CardReviewStatus.NEEDS_REVIEW.value,
-                            source=f"mock:{item.word}",
+                            source=self._source_label,
                             tags=["german-anki-helper", card_data["card_type"].replace("_", "-")],
                             sense_hint=card_data.get("sense_hint"),
                             meaning_hint_ru=card_data.get("meaning_hint_ru"),
