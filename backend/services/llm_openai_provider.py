@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 from __future__ import annotations
 
 import json
@@ -120,6 +121,26 @@ For governed verb/adjective cards, each card object must also carry:
   provided context, and the German back must not omit key adverbs like "langsam", "schnell", "oft", etc.
 """
 
+# Models that do not support the `temperature` parameter.
+# The OpenAI API returns a 400 error if temperature is sent to these models.
+_NO_TEMPERATURE_MODELS: frozenset[str] = frozenset({
+    "o1", "o1-mini", "o1-preview", "o3", "o3-mini", "o4-mini",
+    "gpt-5", "gpt-5-mini",
+})
+
+
+def _model_supports_temperature(model: str) -> bool:
+    """Return False for o-series and GPT-5 models that reject the temperature param."""
+    model_lower = model.lower()
+    # Exact match
+    if model_lower in _NO_TEMPERATURE_MODELS:
+        return False
+    # Prefix match for versioned variants like "o1-2024-12-17", "o3-mini-2025-01-31"
+    for prefix in ("o1-", "o3-", "o4-", "gpt-5"):
+        if model_lower.startswith(prefix):
+            return False
+    return True
+
 
 class OpenAILLMProvider:
     def __init__(self) -> None:
@@ -131,14 +152,18 @@ class OpenAILLMProvider:
         if context:
             user_content += f"\nContext sentence: {context}"
 
-        response = await self._client.chat.completions.create(
-            model=self._model,
-            response_format={"type": "json_object"},
-            messages=[
+        kwargs: dict[str, Any] = {
+            "model": self._model,
+            "response_format": {"type": "json_object"},
+            "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_content},
             ],
-        )
+        }
+        if _model_supports_temperature(self._model):
+            kwargs["temperature"] = settings.llm_temperature
+
+        response = await self._client.chat.completions.create(**kwargs)
 
         raw = response.choices[0].message.content or "{}"
-        return json.loads(raw)
+        return json.loads(raw)

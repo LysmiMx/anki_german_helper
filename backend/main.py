@@ -1,13 +1,31 @@
+import json
+from typing import Any
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from backend.routes import bridge_routes, cards, delivery, inputs, jobs, recipients, retry, send, sessions
+
+
+class UTF8JSONResponse(JSONResponse):
+    """JSONResponse that preserves non-ASCII characters (Cyrillic, umlauts, etc.)."""
+
+    def render(self, content: Any) -> bytes:
+        return json.dumps(
+            content,
+            ensure_ascii=False,
+            allow_nan=False,
+            indent=None,
+            separators=(",", ":"),
+        ).encode("utf-8")
 
 
 app = FastAPI(
     title="German Anki Helper API",
     version="0.1.0",
     description="Backend skeleton for session-scoped German Anki card generation and delivery.",
+    default_response_class=UTF8JSONResponse,
 )
 
 app.add_middleware(
