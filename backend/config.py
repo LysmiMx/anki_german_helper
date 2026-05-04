@@ -24,9 +24,9 @@ class BackendSettings(BaseSettings):
     llm_model: str = "gpt-4o"
     llm_temperature: float = 0.2
 
-    # Owner identity
-    owner_id: str = "00000000-0000-0000-0000-000000000001"
-    owner_name: str = "Owner"
+    # Bootstrap user identity
+    user_id: str = "00000000-0000-0000-0000-000000000001"
+    user_name: str = "Default User"
 
     # Bridge
     bridge_token_secret: str = "dev-secret-change-in-production"

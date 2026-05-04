@@ -29,7 +29,7 @@ class Session(TimestampMixin, Base):
     __tablename__ = "sessions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
-    owner_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    created_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
 
     input_items: Mapped[list[InputItem]] = relationship(back_populates="session", cascade="all, delete-orphan")
@@ -82,24 +82,40 @@ class GeneratedCard(TimestampMixin, Base):
     delivery_records: Mapped[list[DeliveryRecord]] = relationship(back_populates="card", cascade="all, delete-orphan")
 
 
-class Recipient(Base):
-    __tablename__ = "recipients"
+class User(Base):
+    __tablename__ = "users"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     display_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    is_owner: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     default_deck: Mapped[Optional[str]] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
-    delivery_records: Mapped[list[DeliveryRecord]] = relationship(back_populates="recipient", cascade="all, delete-orphan")
-    bridge_tokens: Mapped[list[BridgeToken]] = relationship(back_populates="recipient", cascade="all, delete-orphan")
+    delivery_records: Mapped[list[DeliveryRecord]] = relationship(back_populates="recipient_user", cascade="all, delete-orphan")
+    bridges: Mapped[list[Bridge]] = relationship(back_populates="user", cascade="all, delete-orphan")
+
+
+class Bridge(Base):
+    __tablename__ = "bridges"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    bridge_id: Mapped[Optional[str]] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    user: Mapped[User] = relationship(back_populates="bridges")
+    bridge_tokens: Mapped[list[BridgeToken]] = relationship(
+        primaryjoin="and_(Bridge.user_id == foreign(BridgeToken.user_id), Bridge.bridge_id == foreign(BridgeToken.bridge_id))",
+        back_populates="bridge",
+        viewonly=True,
+    )
 
 
 class DeliveryRecord(TimestampMixin, Base):
     __tablename__ = "delivery_records"
     __table_args__ = (
-        UniqueConstraint("card_id", "recipient_id", name="uq_delivery_card_recipient"),
+        UniqueConstraint("card_id", "recipient_user_id", name="uq_delivery_card_user"),
         CheckConstraint(
             "delivery_status in ('pending', 'importing', 'imported', 'failed', 'duplicate_skipped')",
             name="ck_delivery_records_delivery_status",
@@ -108,28 +124,34 @@ class DeliveryRecord(TimestampMixin, Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     card_id: Mapped[str] = mapped_column(ForeignKey("generated_cards.id", ondelete="CASCADE"), nullable=False, index=True)
-    recipient_id: Mapped[str] = mapped_column(ForeignKey("recipients.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipient_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     delivery_status: Mapped[str] = mapped_column(String(32), nullable=False, default=DeliveryStatus.PENDING.value)
+    target_bridge_id: Mapped[Optional[str]] = mapped_column(ForeignKey("bridges.id"), nullable=True)
     claimed_by_bridge_id: Mapped[Optional[str]] = mapped_column(String(255))
     claim_lease_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error_message: Mapped[Optional[str]] = mapped_column(Text)
 
     card: Mapped[GeneratedCard] = relationship(back_populates="delivery_records")
-    recipient: Mapped[Recipient] = relationship(back_populates="delivery_records")
+    recipient_user: Mapped[User] = relationship(back_populates="delivery_records")
 
 
 class BridgeToken(Base):
     __tablename__ = "bridge_tokens"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
-    recipient_id: Mapped[str] = mapped_column(ForeignKey("recipients.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     token_hash: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     bridge_id: Mapped[Optional[str]] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
-    recipient: Mapped[Recipient] = relationship(back_populates="bridge_tokens")
+    bridge: Mapped[Optional[Bridge]] = relationship(
+        primaryjoin="and_(foreign(BridgeToken.user_id) == Bridge.user_id, foreign(BridgeToken.bridge_id) == Bridge.bridge_id)",
+        back_populates="bridge_tokens",
+        uselist=False,
+        viewonly=True,
+    )
 
 
 class GenerationJob(TimestampMixin, Base):
@@ -171,7 +193,7 @@ class Settings(TimestampMixin, Base):
     __tablename__ = "settings"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
-    owner_id: Mapped[str] = mapped_column(String(36), nullable=False, unique=True, index=True)
+    user_id: Mapped[str] = mapped_column(String(36), nullable=False, unique=True, index=True)
     username: Mapped[str] = mapped_column(String(255), nullable=False)
     default_deck: Mapped[Optional[str]] = mapped_column(String(255))
     language: Mapped[str] = mapped_column(String(8), nullable=False, default="ru")

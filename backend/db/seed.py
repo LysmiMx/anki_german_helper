@@ -1,7 +1,7 @@
 """
 Seed minimal local development data:
-- Owner recipient
-- Owner settings with default deck metadata
+- Default user
+- User settings with default deck metadata
 - Test Bridge token (plaintext: "dev-bridge-token", stored as SHA-256 hash)
 """
 
@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from backend.config import settings
-from backend.domain.models import Base, BridgeToken, Recipient, Settings
+from backend.domain.models import Base, Bridge, BridgeToken, Settings, User
 
 
 DEV_BRIDGE_TOKEN = "dev-bridge-token"
@@ -31,35 +31,42 @@ async def seed() -> None:
 
     factory = async_sessionmaker(engine, expire_on_commit=False)
     async with factory() as session:
-        result = await session.execute(select(Recipient).where(Recipient.is_owner.is_(True)))
+        result = await session.execute(select(User).where(User.id == settings.user_id))
         existing = result.scalar_one_or_none()
         if existing:
             print("Already seeded, skipping.")
             await engine.dispose()
             return
 
-        owner = Recipient(
-            id=settings.owner_id,
-            display_name=settings.owner_name,
-            is_owner=True,
+        user = User(
+            id=settings.user_id,
+            display_name=settings.user_name,
             is_active=True,
             default_deck=settings.default_deck,
         )
-        session.add(owner)
+        session.add(user)
 
-        owner_settings = Settings(
+        user_settings = Settings(
             id=str(uuid.uuid4()),
-            owner_id=settings.owner_id,
-            username=settings.owner_name,
+            user_id=settings.user_id,
+            username=settings.user_name,
             default_deck=settings.default_deck,
             language="ru",
             difficulty_level="B1",
         )
-        session.add(owner_settings)
+        session.add(user_settings)
+
+        bridge = Bridge(
+            id=str(uuid.uuid4()),
+            user_id=settings.user_id,
+            bridge_id=DEV_BRIDGE_ID,
+            is_active=True,
+        )
+        session.add(bridge)
 
         bridge_token = BridgeToken(
             id=str(uuid.uuid4()),
-            recipient_id=settings.owner_id,
+            user_id=settings.user_id,
             token_hash=hash_token(DEV_BRIDGE_TOKEN),
             bridge_id=DEV_BRIDGE_ID,
             is_active=True,
@@ -67,7 +74,7 @@ async def seed() -> None:
         session.add(bridge_token)
 
         await session.commit()
-        print("Seeded: owner recipient, settings, bridge token.")
+        print("Seeded: user, settings, bridge, bridge token.")
 
     await engine.dispose()
 
