@@ -72,6 +72,8 @@ class GeneratedCard(TimestampMixin, Base):
     review_status: Mapped[str] = mapped_column(String(32), nullable=False, default=CardReviewStatus.RAW.value)
     source: Mapped[Optional[str]] = mapped_column(Text)
     tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    sense_hint: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    meaning_hint_ru: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     session: Mapped[Session] = relationship(back_populates="generated_cards")
     input_item: Mapped[InputItem] = relationship(back_populates="generated_cards")
