@@ -7,7 +7,7 @@ from typing import Any, Protocol
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from backend.config import settings
-from backend.domain.card_types import DEFAULT_CARD_TYPES, OPTIONAL_CARD_TYPES
+from backend.domain.card_types import DEFAULT_CARD_TYPES, OPTIONAL_CARD_TYPES, _GOVERNMENT_CARD_TYPES
 from backend.domain.models import GeneratedCard, GenerationJob, InputItem, ItemGenerationError
 from backend.domain.stable_id import compute_stable_id
 from backend.domain.statuses import CardReviewStatus, CardType, GenerationJobStatus
@@ -74,6 +74,73 @@ class CardGenerationService:
             result.append(card)
         return result
 
+    @staticmethod
+    def _apply_sense_pattern_limit(
+        cards: list[dict[str, object]],
+        context: str | None = None,
+        max_patterns: int = 2,
+    ) -> list[dict[str, object]]:
+        """Limit governed verb/adjective cards by sense-pattern.
+
+        A sense-pattern is the governed preposition + case pair. For each selected
+        pattern, keep one rection card and one production card. Other card families
+        pass through unchanged.
+        """
+        rection_types = {CardType.VERB_REKTION.value, CardType.ADJ_REKTION.value}
+        production_types = {CardType.VERB_PRODUCTION.value, CardType.ADJ_PRODUCTION.value}
+        governed_types = set(_GOVERNMENT_CARD_TYPES) | production_types
+
+        passthrough: list[dict[str, object]] = []
+        grouped: dict[tuple[str, str], list[dict[str, object]]] = {}
+        pattern_order: list[tuple[str, str]] = []
+
+        for card in cards:
+            card_type = card.get("card_type")
+            preposition = card.get("preposition")
+            case = card.get("case")
+            if card_type not in governed_types or not preposition or not case:
+                passthrough.append(card)
+                continue
+
+            key = (str(preposition).strip().lower(), str(case).strip())
+            if key not in grouped:
+                grouped[key] = []
+                pattern_order.append(key)
+            grouped[key].append(card)
+
+        selected_patterns = pattern_order[:max_patterns]
+        if context:
+            context_lower = context.lower()
+            matching_patterns = [
+                key for key in pattern_order
+                if key[0] and key[0] in context_lower
+            ]
+            if len(matching_patterns) == 1:
+                selected_patterns = matching_patterns
+
+        selected_cards: list[dict[str, object]] = []
+        for key in selected_patterns:
+            seen_rection = False
+            seen_production = False
+            seen_other_types: set[str] = set()
+            for card in grouped[key]:
+                card_type = card.get("card_type")
+                if card_type in rection_types:
+                    if seen_rection:
+                        continue
+                    selected_cards.append(card)
+                    seen_rection = True
+                elif card_type in production_types:
+                    if seen_production:
+                        continue
+                    selected_cards.append(card)
+                    seen_production = True
+                elif isinstance(card_type, str) and card_type not in seen_other_types:
+                    selected_cards.append(card)
+                    seen_other_types.add(card_type)
+
+        return passthrough + selected_cards
+
     async def generate_for_session(self, session_id: str, input_items: list[InputItem]) -> GenerationJob:
         job = GenerationJob(
             id=str(uuid.uuid4()),
@@ -123,8 +190,14 @@ class CardGenerationService:
                     card_data for card_data in valid_cards
                     if self._is_card_type_enabled(card_data["card_type"], word_type)
                 ]
+                governed_word_types = {
+                    "verb_with_government",
+                    "adjective_with_government",
+                }
+                if word_type in governed_word_types:
+                    density_capped_cards = self._apply_sense_pattern_limit(enabled_cards, context=item.context)
                 # Density cap applies only in default mode (no explicit optional types enabled).
-                if self._enabled_card_types is None:
+                elif self._enabled_card_types is None:
                     density_capped_cards = self._apply_density_limit(enabled_cards)
                 else:
                     density_capped_cards = enabled_cards
