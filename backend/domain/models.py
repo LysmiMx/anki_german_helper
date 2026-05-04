@@ -67,6 +67,8 @@ class GeneratedCard(TimestampMixin, Base):
     input_item_id: Mapped[str] = mapped_column(ForeignKey("input_items.id", ondelete="CASCADE"), nullable=False, index=True)
     stable_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     card_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    preposition: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    case: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     front: Mapped[str] = mapped_column(Text, nullable=False)
     back: Mapped[str] = mapped_column(Text, nullable=False)
     review_status: Mapped[str] = mapped_column(String(32), nullable=False, default=CardReviewStatus.RAW.value)

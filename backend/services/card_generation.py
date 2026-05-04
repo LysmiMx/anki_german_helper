@@ -148,6 +148,8 @@ class CardGenerationService:
                             input_item_id=item.id,
                             stable_id=stable_id,
                             card_type=card_data["card_type"],
+                            preposition=card_data.get("preposition"),
+                            case=card_data.get("case"),
                             front=card_data["front"],
                             back=card_data["back"],
                             review_status=CardReviewStatus.NEEDS_REVIEW.value,
