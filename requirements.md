@@ -51,7 +51,7 @@ Create a convenient tool for German study sessions that allows the user to:
 
 The main scenario is personal use during a group study session with a friend, without a teacher.
 
-The users study German together. During the session, they encounter a word or intentionally look for words with useful grammar. The user adds the word to the app. The app generates cards. The users quickly review the result. After approval, the owner explicitly clicks Send, chooses recipients, and the cards are delivered to both participants' Anki collections.
+The users study German together. During the session, they encounter a word or intentionally look for words with useful grammar. The user adds the word to the app. The app generates cards. The users quickly review the result. After approval, the owner explicitly clicks Send, chooses target users, and the cards are delivered to both participants' Anki collections.
 
 Ideal flow:
 
@@ -187,7 +187,7 @@ Requirements:
 - the user can quickly approve, edit, or reject cards;
 - approved cards can be immediately sent to Anki only after an explicit Send action.
 
-Future shortcut: Live Mode may later offer `Approve & Send`, but technically it is still two operations: first approve the card quality, then create delivery records for selected recipients.
+Future shortcut: Live Mode may later offer `Approve & Send`, but technically it is still two operations: first approve the card quality, then create delivery records for selected users.
 
 Example:
 
@@ -274,9 +274,9 @@ Target UX:
 
 ```text
 The user creates cards from a phone or laptop
-→ selects recipients
+→ selects target users
 → clicks Send
-→ cards enter each recipient's queue
+→ cards enter each user's queue
 → each user's local Anki Bridge adds the cards to their Anki
 ```
 
@@ -306,7 +306,7 @@ But the main scenario should not require manually sending files.
 
 ---
 
-## 10. User Roles
+## 10. User Entities
 
 The MVP does not need full teacher, class, or organization roles.
 
@@ -316,11 +316,11 @@ Two simple entities are enough:
 
 The user who creates cards and starts generation.
 
-### 10.2. Recipient
+### 10.2. User (Bridge User)
 
 The user who receives approved cards into their own Anki deck.
 
-A user can be both Owner and Recipient at the same time.
+A person can be both Owner and User at the same time.
 
 ---
 
@@ -368,11 +368,11 @@ The MVP must support:
 - delivering cards to a second user through that user's local Anki Bridge;
 - displaying delivery status.
 
-`Send` means the owner selected recipients and created per-recipient delivery records for already approved cards.
+`Send` means the owner selected target users and created per-user delivery records for already approved cards.
 
 ### 11.5. Delivery Statuses
 
-For each recipient, the app must show a status:
+For each user, the app must show a status:
 
 - `pending` — cards are waiting for import;
 - `importing` — the Bridge is currently trying to import the card;
@@ -380,7 +380,7 @@ For each recipient, the app must show a status:
 - `failed` — import failed;
 - `duplicate_skipped` — the card had already been added earlier.
 
-`imported` is only a per-recipient delivery status. It must not be used as the overall card review status.
+`imported` is only a per-user delivery status. It must not be used as the overall card review status.
 
 ### 11.6. Sessions / Batches
 
@@ -463,7 +463,7 @@ Reason: the LLM may make mistakes in articles, cases, government, and naturalnes
 Approval and sending are separate operations:
 
 ```text
-needs_review → approved → Send → per-recipient pending → imported/failed/duplicate_skipped
+needs_review → approved → Send → per-user pending → imported/failed/duplicate_skipped
 ```
 
 Cards must not enter a delivery queue immediately after approval unless the owner explicitly performs Send or a future `Approve & Send` shortcut that executes the same two technical steps.
@@ -659,7 +659,7 @@ The product must clearly distinguish between:
 - data received from the LLM;
 - data confirmed by the user;
 - data verified against an external source;
-- per-recipient delivery records already imported into Anki.
+- per-user delivery records already imported into Anki.
 
 Card review statuses:
 
@@ -672,7 +672,7 @@ rejected
 generation_failed
 ```
 
-Delivery statuses are separate and per recipient:
+Delivery statuses are separate and per user:
 
 ```text
 pending
@@ -682,7 +682,7 @@ failed
 duplicate_skipped
 ```
 
-The UI may compute aggregate display labels such as `approved, 1/2 imported`, `approved, all imported`, or `approved, failed for Friend`.
+The UI may compute aggregate display labels such as `approved, 1/2 imported`, `approved, all imported`, or `approved, failed for Bridge user`.
 
 ---
 
@@ -736,7 +736,7 @@ Minimum settings:
 
 - user name;
 - default target deck metadata;
-- list of recipients;
+- list of users;
 - language of explanations;
 - example difficulty level.
 
@@ -753,7 +753,7 @@ card_types:
   - production
   - wo_question
   - da_word
-recipients:
+users:
   - Maxim
   - Friend
 ```
@@ -788,7 +788,7 @@ The product must not require exposing AnkiConnect to the public internet.
 
 The local Anki Bridge must use a token or another authorization mechanism to communicate with the backend.
 
-Each Bridge token belongs to exactly one recipient. Owner auth tokens and Bridge tokens are different token types. The backend determines which recipient a Bridge may access from the token; a Bridge must not be able to request another recipient's pending cards by changing a `recipient_id` parameter.
+Each Bridge token belongs to exactly one user. Owner auth tokens and Bridge tokens are different token types. The backend determines which user a Bridge may access from the token; a Bridge must not be able to request another user's pending cards by changing a `user_id` parameter.
 
 The Bridge also has a local `target_deck` config. If the backend sends different deck metadata, the Bridge uses the local deck and reports `actual_target_deck`; `deck_mismatch` is reserved for an explicit fail-closed Bridge policy. The backend must not have unrestricted ability to write to arbitrary local decks.
 
@@ -877,7 +877,7 @@ Web interface for word input
 → session / batch
 → LLM card generation
 → manual review
-→ explicit Send to selected recipients
+→ explicit Send to selected users
 → backend queue
 → local Anki Bridge
 → import into the Owner's Anki, then one study partner's Anki
