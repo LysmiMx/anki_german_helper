@@ -56,6 +56,14 @@ _GOVERNMENT_CARD_TYPES = {
     CardType.ADJ_PRODUCTION.value,
 }
 
+# Production card types that carry a governed preposition+case when generated
+# for a verb/adjective with government.  sense_hint and meaning_hint_ru are
+# required on these cards whenever preposition and case are both present.
+_GOVERNED_PRODUCTION_TYPES = {
+    CardType.VERB_PRODUCTION.value,
+    CardType.ADJ_PRODUCTION.value,
+}
+
 # Sentence card types whose `back` must be a proper German sentence, not a formula
 _SENTENCE_BACK_CARD_TYPES = {
     CardType.VERB_PRODUCTION.value,
@@ -113,6 +121,7 @@ def validate_card_output(card_data: dict) -> list[str]:
     if not card_data.get("back_text"):
         errors.append("back_text is required")
 
+    # Rektion and wo-/da- cards always require preposition + case.
     if card_type in _GOVERNMENT_CARD_TYPES:
         if not card_data.get("preposition"):
             errors.append(f"{card_type}: preposition is required")
@@ -121,6 +130,36 @@ def validate_card_output(card_data: dict) -> list[str]:
             errors.append(f"{card_type}: case is required")
         elif case not in VALID_CASES:
             errors.append(f"{card_type}: case must be one of {VALID_CASES}, got '{case}'")
+
+    # Production cards for governed verbs/adjectives carry preposition + case.
+    # When either is present, both must be valid; and sense_hint + meaning_hint_ru
+    # must describe only the sense for this specific pattern (Rule 7).
+    if card_type in _GOVERNED_PRODUCTION_TYPES:
+        preposition = card_data.get("preposition")
+        case = card_data.get("case")
+        has_preposition = bool(preposition)
+        has_case = bool(case)
+        if has_preposition != has_case:
+            errors.append(
+                f"{card_type}: preposition and case must both be present or both absent; "
+                f"got preposition={preposition!r}, case={case!r}"
+            )
+        if has_case and case not in VALID_CASES:
+            errors.append(f"{card_type}: case must be one of {VALID_CASES}, got '{case}'")
+        if has_preposition:
+            # Governed production card — must carry per-sense hints
+            if not card_data.get("sense_hint"):
+                errors.append(f"{card_type}: sense_hint is required for governed production cards")
+            if not card_data.get("meaning_hint_ru"):
+                errors.append(f"{card_type}: meaning_hint_ru is required for governed production cards")
+
+    # Rektion cards for governed verbs/adjectives must also carry per-sense hints.
+    _REKTION_TYPES = {CardType.VERB_REKTION.value, CardType.ADJ_REKTION.value}
+    if card_type in _REKTION_TYPES:
+        if not card_data.get("sense_hint"):
+            errors.append(f"{card_type}: sense_hint is required")
+        if not card_data.get("meaning_hint_ru"):
+            errors.append(f"{card_type}: meaning_hint_ru is required")
 
     if card_type == CardType.VERB_REKTION.value:
         example = card_data.get("target_sentence_de", "")
