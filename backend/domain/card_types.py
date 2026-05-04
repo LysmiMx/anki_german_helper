@@ -144,6 +144,20 @@ def validate_card_output(card_data: dict) -> list[str]:
                 base_without_prefix = base_verb[len(_pfx):]
                 break
         inner_stem = base_without_prefix[:-2] if base_without_prefix.endswith("en") else base_without_prefix
+        # Reject verb_rektion where the preposition is merely the verb's separable prefix,
+        # not a real governed preposition. E.g. "mitteilen" starts with "mit" and "mit" is
+        # in _SEP_PREFIXES → "mit + Dativ" is a false governance pattern.
+        preposition = (card_data.get("preposition") or "").lower().strip()
+        if (
+            preposition
+            and preposition in _SEP_PREFIXES
+            and base_verb.startswith(preposition)
+            and len(base_verb) > len(preposition)
+        ):
+            errors.append(
+                f"verb_rektion: preposition '{preposition}' is the separable prefix of "
+                f"'{lemma}', not a governed preposition"
+            )
         example_lower = example.lower()
         if example and lemma and (
             lemma_lower not in example_lower
