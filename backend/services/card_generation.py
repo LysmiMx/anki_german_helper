@@ -153,6 +153,8 @@ class CardGenerationService:
                             review_status=CardReviewStatus.NEEDS_REVIEW.value,
                             source=f"mock:{item.word}",
                             tags=["german-anki-helper", card_data["card_type"].replace("_", "-")],
+                            sense_hint=card_data.get("sense_hint"),
+                            meaning_hint_ru=card_data.get("meaning_hint_ru"),
                         )
                     )
                     if saved is None:

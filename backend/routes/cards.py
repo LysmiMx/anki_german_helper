@@ -35,6 +35,8 @@ def card_to_dict(card: GeneratedCard) -> dict:
         "review_status": card.review_status,
         "source": card.source,
         "tags": card.tags,
+        "sense_hint": card.sense_hint,
+        "meaning_hint_ru": card.meaning_hint_ru,
         "created_at": card.created_at.isoformat() if card.created_at else None,
         "updated_at": card.updated_at.isoformat() if card.updated_at else None,
     }
