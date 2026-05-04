@@ -805,6 +805,29 @@ def test_aufhoeren_rektion_card_passes_validation() -> None:
     }
     errors = validate_card_output(card)
     assert not errors, f"aufhören rektion should pass, got: {errors}"
+
+
+def test_mitteilen_prefix_preposition_is_rejected() -> None:
+    """mitteilen: 'mit' is the separable prefix, not a governed preposition.
+    verb_rektion with preposition='mit' must be rejected."""
+    card = {
+        "card_type": "verb_rektion",
+        "preposition": "mit",
+        "case": "Dativ",
+        "object_reference_type": "person",
+        "source_sentence_ru": None,
+        "target_sentence_de": "Er teilt ihr die Neuigkeit mit.",
+        "front": "mitteilen ___ + welcher Kasus?",
+        "back": "mitteilen mit + Dativ\nEr teilt ihr die Neuigkeit mit.",
+        "front_text": "mitteilen ___ + welcher Kasus?",
+        "back_text": "mitteilen mit + Dativ\nEr teilt ihr die Neuigkeit mit.",
+        "lemma": "mitteilen",
+    }
+    errors = validate_card_output(card)
+    assert errors, "mitteilen mit + Dativ should be rejected (prefix-only, not real governance)"
+    assert any("separable prefix" in e for e in errors), f"Expected prefix error, got: {errors}"
+
+
 def test_unrelated_example_is_still_rejected() -> None:
     """A verb_rektion example that contains a completely unrelated verb must still be rejected."""
     card = {
