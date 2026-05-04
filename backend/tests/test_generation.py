@@ -86,22 +86,22 @@ async def test_warten_generates_needs_review_card(db_session) -> None:
         (
             "bestehen",
             [
-                {"preposition": "aus", "sense_hint": "составлять / состоять из", "meaning_hint_ru": "состоять из"},
-                {"preposition": "auf", "sense_hint": "настаивать", "meaning_hint_ru": "настаивать на"},
+                {"preposition": "aus", "sense_hint": "to consist of sth", "meaning_hint_ru": "состоять из чего-либо"},
+                {"preposition": "auf", "sense_hint": "to insist on sth", "meaning_hint_ru": "настаивать на чём-либо"},
             ],
         ),
         (
             "sich freuen",
             [
-                {"preposition": "auf", "meaning_hint_ru": "с нетерпением ждать"},
-                {"preposition": "über", "meaning_hint_ru": "радоваться"},
+                {"preposition": "auf", "meaning_hint_ru": "радоваться чему-либо предстоящему"},
+                {"preposition": "über", "meaning_hint_ru": "радоваться чему-либо случившемуся"},
             ],
         ),
         (
             "denken",
             [
-                {"preposition": "an", "meaning_hint_ru": "думать о"},
-                {"preposition": "über", "meaning_hint_ru": "размышлять о"},
+                {"preposition": "an", "meaning_hint_ru": "думать о ком-либо/чём-либо"},
+                {"preposition": "über", "meaning_hint_ru": "размышлять о чём-либо"},
             ],
         ),
     ],
@@ -138,7 +138,10 @@ async def test_governance_fronts_include_meaning_hint_not_generic_placeholder(db
     assert rektion_cards, f"Expected verb_rektion cards for {word}"
     assert any(forbidden_preposition in c.back for c in rektion_cards)
     assert all("welcher Kasus?" not in c.front or c.front != f"{word} ___ + welcher Kasus?" for c in rektion_cards)
-    assert any((c.sense_hint or c.meaning_hint_ru) and (c.sense_hint or c.meaning_hint_ru) in c.front for c in rektion_cards), (
+    assert any(
+        (c.meaning_hint_ru and c.meaning_hint_ru in c.front) or (c.sense_hint and c.sense_hint in c.front)
+        for c in rektion_cards
+    ), (
         f"Expected {word} front to include a meaning hint, got {[c.front for c in rektion_cards]}"
     )
 
@@ -915,6 +918,120 @@ async def test_abhaengig_generates_max_2_cards(db_session) -> None:
     card_types = {c.card_type for c in cards}
     assert "adj_rektion" in card_types
     assert "adj_production" in card_types
+
+
+class TwoPatternGovernanceProvider:
+    async def generate(self, word, word_type, context=None):
+        del word_type, context
+        return {
+            "input_word": word,
+            "detected_word_type": "verb_with_government",
+            "lemma": "bestehen",
+            "cards": [
+                {
+                    "card_type": "verb_rektion",
+                    "preposition": "aus",
+                    "case": "Dativ",
+                    "sense_hint": "to consist of",
+                    "meaning_hint_ru": "состоять из",
+                    "object_reference_type": "abstract",
+                    "source_sentence_ru": None,
+                    "target_sentence_de": "Das Team besteht aus drei Personen.",
+                    "front": "bestehen ___ + welcher Kasus? (состоять из; to consist of)",
+                    "back": "bestehen aus + Dativ\nDas Team besteht aus drei Personen.",
+                    "front_text": "bestehen ___ + welcher Kasus? (состоять из; to consist of)",
+                    "back_text": "bestehen aus + Dativ\nDas Team besteht aus drei Personen.",
+                },
+                {
+                    "card_type": "verb_production",
+                    "preposition": "aus",
+                    "case": "Dativ",
+                    "sense_hint": "to consist of",
+                    "meaning_hint_ru": "состоять из",
+                    "object_reference_type": "abstract",
+                    "source_sentence_ru": "Команда состоит из трёх человек.",
+                    "target_sentence_de": "Das Team besteht aus drei Personen.",
+                    "front": "Translate:\nКоманда состоит из трёх человек.",
+                    "back": "Das Team besteht aus drei Personen.",
+                    "front_text": "Translate:\nКоманда состоит из трёх человек.",
+                    "back_text": "Das Team besteht aus drei Personen.",
+                },
+                {
+                    "card_type": "verb_rektion",
+                    "preposition": "auf",
+                    "case": "Dativ",
+                    "sense_hint": "to insist on",
+                    "meaning_hint_ru": "настаивать на",
+                    "object_reference_type": "abstract",
+                    "source_sentence_ru": None,
+                    "target_sentence_de": "Er besteht auf einer Antwort.",
+                    "front": "bestehen ___ + welcher Kasus? (настаивать на; to insist on)",
+                    "back": "bestehen auf + Dativ\nEr besteht auf einer Antwort.",
+                    "front_text": "bestehen ___ + welcher Kasus? (настаивать на; to insist on)",
+                    "back_text": "bestehen auf + Dativ\nEr besteht auf einer Antwort.",
+                },
+                {
+                    "card_type": "verb_production",
+                    "preposition": "auf",
+                    "case": "Dativ",
+                    "sense_hint": "to insist on",
+                    "meaning_hint_ru": "настаивать на",
+                    "object_reference_type": "abstract",
+                    "source_sentence_ru": "Он настаивает на ответе.",
+                    "target_sentence_de": "Er besteht auf einer Antwort.",
+                    "front": "Translate:\nОн настаивает на ответе.",
+                    "back": "Er besteht auf einer Antwort.",
+                    "front_text": "Translate:\nОн настаивает на ответе.",
+                    "back_text": "Er besteht auf einer Antwort.",
+                },
+                {
+                    "card_type": "verb_rektion",
+                    "preposition": "aus",
+                    "case": "Dativ",
+                    "sense_hint": "duplicate",
+                    "meaning_hint_ru": "дубликат",
+                    "object_reference_type": "abstract",
+                    "source_sentence_ru": None,
+                    "target_sentence_de": "Der Ring besteht aus Gold.",
+                    "front": "bestehen ___ + welcher Kasus? (duplicate)",
+                    "back": "bestehen aus + Dativ\nDer Ring besteht aus Gold.",
+                    "front_text": "bestehen ___ + welcher Kasus? (duplicate)",
+                    "back_text": "bestehen aus + Dativ\nDer Ring besteht aus Gold.",
+                },
+            ],
+        }
+
+
+@pytest.mark.asyncio
+async def test_two_pattern_governed_verb_defaults_to_four_cards(db_session) -> None:
+    session, item = _make_session_and_item(db_session, "bestehen", "verb_with_government")
+    await db_session.flush()
+
+    service = CardGenerationService(db=db_session, llm_provider=TwoPatternGovernanceProvider())
+    await service.generate_for_session(session.id, [item])
+
+    cards = (await db_session.execute(select(GeneratedCard).where(GeneratedCard.session_id == session.id))).scalars().all()
+    assert len(cards) == 4
+    assert [c.card_type for c in cards].count("verb_rektion") == 2
+    assert [c.card_type for c in cards].count("verb_production") == 2
+    assert {(c.preposition, c.case) for c in cards} == {("aus", "Dativ"), ("auf", "Dativ")}
+    assert all(c.sense_hint and c.meaning_hint_ru for c in cards)
+
+
+@pytest.mark.asyncio
+async def test_context_selects_matching_governance_pattern(db_session) -> None:
+    session, item = _make_session_and_item(db_session, "bestehen", "verb_with_government")
+    item.context = "Das Haus besteht aus Holz."
+    await db_session.flush()
+
+    service = CardGenerationService(db=db_session, llm_provider=TwoPatternGovernanceProvider())
+    await service.generate_for_session(session.id, [item])
+
+    cards = (await db_session.execute(select(GeneratedCard).where(GeneratedCard.session_id == session.id))).scalars().all()
+    assert len(cards) == 2
+    assert {c.card_type for c in cards} == {"verb_rektion", "verb_production"}
+    assert {(c.preposition, c.case) for c in cards} == {("aus", "Dativ")}
+    assert all(c.sense_hint and c.meaning_hint_ru for c in cards)
 
 
 @pytest.mark.asyncio
