@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,7 +16,7 @@ async def claim_pending_records(
     bridge_id: str,
     max_records: int = 10,
 ) -> list[dict]:
-    now = datetime.now(timezone.utc)
+    now = datetime.utcnow()
     lease_expires = now + timedelta(minutes=LEASE_MINUTES)
 
     result = await db.execute(

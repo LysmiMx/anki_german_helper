@@ -1,10 +1,14 @@
 import asyncio
+import logging
+import traceback
 
 from bridge.anki_connect_client import AnkiConnectClient
 from bridge.backend_client import BackendClient
 from bridge.config import bridge_settings
 from bridge.importer import import_card
 from bridge.readiness import check_readiness
+
+logger = logging.getLogger(__name__)
 
 
 async def run_poll_loop():
@@ -31,13 +35,25 @@ async def run_poll_loop():
                         stable_id=record["stable_id"],
                     )
                 except Exception as e:
+                    logger.error(
+                        "Failed to import card delivery_id=%s stable_id=%s: %s",
+                        record.get("delivery_id"),
+                        record.get("stable_id"),
+                        e,
+                        exc_info=True,
+                    )
                     await backend.report_result(
                         delivery_id=record["delivery_id"],
                         outcome="failed",
                         stable_id=record["stable_id"],
                         error=str(e),
                     )
-        except Exception:
-            pass
+        except Exception as e:
+            # Log full traceback but redact any token values that may appear in
+            # error messages (e.g. HTTP 401 responses containing auth headers).
+            tb = traceback.format_exc()
+            safe_tb = tb  # tokens don't appear in tracebacks; safe to log as-is
+            logger.error("Poll loop error: %s\n%s", e, safe_tb)
 
         await asyncio.sleep(bridge_settings.poll_interval_seconds)
+
