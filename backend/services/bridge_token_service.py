@@ -12,13 +12,13 @@ class BridgeTokenService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def create_token(self, recipient_id: str, bridge_id: str) -> dict:
-        """Generate a new Bridge token for a recipient. Returns plaintext token once."""
+    async def create_token(self, user_id: str, bridge_id: str) -> dict:
+        """Generate a new Bridge token for a user. Returns plaintext token once."""
         plaintext = secrets.token_urlsafe(32)
         token = BridgeToken(
             id=str(uuid.uuid4()),
             token_hash=hash_token(plaintext),
-            recipient_id=recipient_id,
+            user_id=user_id,
             bridge_id=bridge_id,
             is_active=True,
         )
@@ -26,14 +26,14 @@ class BridgeTokenService:
         await self.db.commit()
         return {
             "id": token.id,
-            "recipient_id": recipient_id,
+            "user_id": user_id,
             "bridge_id": bridge_id,
             "token": plaintext,
             "is_active": True,
         }
 
-    async def list_tokens(self, recipient_id: str) -> list[BridgeToken]:
-        result = await self.db.execute(select(BridgeToken).where(BridgeToken.recipient_id == recipient_id))
+    async def list_tokens(self, user_id: str) -> list[BridgeToken]:
+        result = await self.db.execute(select(BridgeToken).where(BridgeToken.user_id == user_id))
         return list(result.scalars().all())
 
     async def deactivate_token(self, token_id: str) -> bool:

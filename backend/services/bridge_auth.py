@@ -10,7 +10,7 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-async def get_recipient_from_token(db: AsyncSession, token: str) -> str | None:
+async def get_user_from_token(db: AsyncSession, token: str) -> dict | None:
     token_hash = hash_token(token)
     result = await db.execute(
         select(BridgeToken).where(
@@ -19,4 +19,6 @@ async def get_recipient_from_token(db: AsyncSession, token: str) -> str | None:
         )
     )
     bridge_token = result.scalar_one_or_none()
-    return bridge_token.recipient_id if bridge_token else None
+    if not bridge_token:
+        return None
+    return {"user_id": bridge_token.user_id, "bridge_id": bridge_token.bridge_id}
