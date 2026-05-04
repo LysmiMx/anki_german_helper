@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { listRecipients, sendCards, Recipient } from '../api/client';
+import { listUsers, sendCards, User } from '../api/client';
 import { X } from 'lucide-react';
 
 interface SendPanelProps {
@@ -10,40 +10,40 @@ interface SendPanelProps {
 }
 
 export default function SendPanel({ sessionId, selectedCardIds, onClose, onSent }: SendPanelProps) {
-  const [recipients, setRecipients] = useState<Recipient[]>([]);
-  const [selectedRecipientIds, setSelectedRecipientIds] = useState<Set<string>>(new Set());
+  const [users, setUsers] = useState<User[]>([]);
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const fetchRecipients = async () => {
+    const fetchUsers = async () => {
       try {
-        const { recipients } = await listRecipients();
-        setRecipients(recipients.filter(r => r.is_active));
+        const { users } = await listUsers();
+        setUsers(users.filter(u => u.is_active));
       } catch (err) {
-        setError('Failed to load recipients');
+        setError('Failed to load users');
       }
     };
-    fetchRecipients();
+    fetchUsers();
   }, []);
 
-  const toggleRecipient = (id: string) => {
-    const next = new Set(selectedRecipientIds);
+  const toggleUser = (id: string) => {
+    const next = new Set(selectedUserIds);
     if (next.has(id)) {
       next.delete(id);
     } else {
       next.add(id);
     }
-    setSelectedRecipientIds(next);
+    setSelectedUserIds(next);
   };
 
   const handleSend = async () => {
-    if (selectedRecipientIds.size === 0 || selectedCardIds.length === 0) return;
+    if (selectedUserIds.size === 0 || selectedCardIds.length === 0) return;
     
     setLoading(true);
     setError('');
     try {
-      await sendCards(sessionId, selectedCardIds, Array.from(selectedRecipientIds));
+      await sendCards(sessionId, selectedCardIds, Array.from(selectedUserIds));
       onSent();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to send cards');
@@ -65,22 +65,22 @@ export default function SendPanel({ sessionId, selectedCardIds, onClose, onSent 
 
         <div>
           <p className="text-gray-600 mb-4">
-            You are about to send <strong>{selectedCardIds.length}</strong> approved card(s). Select recipients:
+            You are about to send <strong>{selectedCardIds.length}</strong> approved card(s). Select users:
           </p>
 
           <div className="space-y-2 max-h-60 overflow-y-auto border rounded p-2">
-            {recipients.length === 0 ? (
-              <p className="text-sm text-gray-500 italic p-2">No active recipients found.</p>
+            {users.length === 0 ? (
+              <p className="text-sm text-gray-500 italic p-2">No active users found.</p>
             ) : (
-              recipients.map(r => (
-                <label key={r.id} className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded cursor-pointer">
+              users.map(u => (
+                <label key={u.id} className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={selectedRecipientIds.has(r.id)}
-                    onChange={() => toggleRecipient(r.id)}
+                    checked={selectedUserIds.has(u.id)}
+                    onChange={() => toggleUser(u.id)}
                     className="w-4 h-4 text-blue-600 rounded"
                   />
-                  <span>{r.display_name}</span>
+                  <span>{u.display_name}</span>
                 </label>
               ))
             )}
@@ -96,7 +96,7 @@ export default function SendPanel({ sessionId, selectedCardIds, onClose, onSent 
           </button>
           <button
             onClick={handleSend}
-            disabled={loading || selectedRecipientIds.size === 0 || selectedCardIds.length === 0}
+            disabled={loading || selectedUserIds.size === 0 || selectedCardIds.length === 0}
             className="bg-blue-600 text-white px-6 py-2 rounded-md font-semibold hover:bg-blue-700 disabled:opacity-50"
           >
             {loading ? 'Sending...' : 'Send to Anki'}

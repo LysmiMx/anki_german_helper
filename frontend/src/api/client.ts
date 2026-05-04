@@ -39,7 +39,7 @@ export interface Job {
   error_count: number;
 }
 
-export interface Recipient {
+export interface User {
   id: string;
   display_name: string;
   default_deck?: string;
@@ -54,7 +54,7 @@ export interface BridgeTokenInfo {
 
 export interface DeliveryRecord {
   delivery_id: string;
-  recipient_id: string;
+  recipient_user_id: string;
   status: 'pending' | 'importing' | 'imported' | 'failed' | 'duplicate_skipped';
   attempt_count: number;
   error_message?: string;
@@ -116,8 +116,8 @@ export const approveSelectedCards = async (sessionId: string, cardIds: string[])
   return res.data;
 };
 
-export const sendCards = async (sessionId: string, cardIds: string[], recipientIds: string[]): Promise<{ created_delivery_records: number }> => {
-  const res = await api.post(`/sessions/${sessionId}/send`, { card_ids: cardIds, recipient_ids: recipientIds });
+export const sendCards = async (sessionId: string, cardIds: string[], userIds: string[]): Promise<{ created_delivery_records: number }> => {
+  const res = await api.post(`/sessions/${sessionId}/send`, { card_ids: cardIds, user_ids: userIds });
   return res.data;
 };
 
@@ -131,31 +131,31 @@ export const retryDelivery = async (cardId: string): Promise<{ retried: number }
   return res.data;
 };
 
-export const listRecipients = async (): Promise<{ recipients: Recipient[] }> => {
-  const res = await api.get('/recipients');
+export const listUsers = async (): Promise<{ users: User[] }> => {
+  const res = await api.get('/users');
   return res.data;
 };
 
-export const createRecipient = async (displayName: string, defaultDeck?: string): Promise<Recipient> => {
-  const res = await api.post('/recipients', { display_name: displayName, default_deck: defaultDeck });
+export const createUser = async (displayName: string, defaultDeck?: string): Promise<User> => {
+  const res = await api.post('/users', { display_name: displayName, default_deck: defaultDeck });
   return res.data;
 };
 
-export const updateRecipient = async (id: string, updates: Partial<Recipient>): Promise<Recipient> => {
-  const res = await api.patch(`/recipients/${id}`, updates);
+export const updateUser = async (id: string, updates: Partial<User>): Promise<User> => {
+  const res = await api.patch(`/users/${id}`, updates);
   return res.data;
 };
 
-export const deactivateRecipient = async (id: string): Promise<void> => {
-  await api.delete(`/recipients/${id}`);
+export const deactivateUser = async (id: string): Promise<void> => {
+  await api.delete(`/users/${id}`);
 };
 
-export const createBridgeToken = async (recipientId: string, bridgeId: string): Promise<{ token: string; id: string }> => {
-  const res = await api.post(`/recipients/${recipientId}/tokens`, { bridge_id: bridgeId });
+export const createBridgeToken = async (userId: string, bridgeId: string): Promise<{ token: string; id: string }> => {
+  const res = await api.post(`/users/${userId}/tokens`, { bridge_id: bridgeId });
   return res.data;
 };
 
-export const listBridgeTokens = async (recipientId: string): Promise<{ tokens: BridgeTokenInfo[] }> => {
-  const res = await api.get(`/recipients/${recipientId}/tokens`);
+export const listBridgeTokens = async (userId: string): Promise<{ tokens: BridgeTokenInfo[] }> => {
+  const res = await api.get(`/users/${userId}/tokens`);
   return res.data;
 };

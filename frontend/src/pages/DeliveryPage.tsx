@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
-import { getDelivery, listRecipients, retryDelivery, CardDelivery, Recipient } from '../api/client';
+import { getDelivery, listUsers, retryDelivery, CardDelivery, User } from '../api/client';
 import BackNav from '../components/BackNav';
 
 const STATUS_COLORS: Record<string, string> = {
@@ -14,21 +14,21 @@ const STATUS_COLORS: Record<string, string> = {
 export default function DeliveryPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const [cards, setCards] = useState<CardDelivery[]>([]);
-  const [recipientMap, setRecipientMap] = useState<Record<string, string>>({});
+  const [userMap, setUserMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const fetchData = useCallback(async () => {
     if (!sessionId) return;
     try {
-      const [delivery, { recipients }] = await Promise.all([
+      const [delivery, { users }] = await Promise.all([
         getDelivery(sessionId),
-        listRecipients(),
+        listUsers(),
       ]);
       setCards(delivery.cards);
       const map: Record<string, string> = {};
-      recipients.forEach((r: Recipient) => { map[r.id] = r.display_name; });
-      setRecipientMap(map);
+      users.forEach((u: User) => { map[u.id] = u.display_name; });
+      setUserMap(map);
       return delivery.cards;
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load delivery status');
@@ -89,7 +89,7 @@ export default function DeliveryPage() {
                     <div key={rec.delivery_id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-2 border">
                       <div className="flex items-center gap-3">
                         <span className="text-sm font-medium text-gray-700">
-                          {recipientMap[rec.recipient_id] ?? rec.recipient_id}
+                          {userMap[rec.recipient_user_id] ?? rec.recipient_user_id}
                         </span>
                         <span className={`px-2 py-0.5 rounded text-xs font-medium border ${STATUS_COLORS[rec.status] ?? ''}`}>
                           {rec.status}
