@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/v1/sessions", tags=["sessions"])
 def serialize_session(session: SessionModel) -> dict:
     return {
         "id": session.id,
-        "owner_id": session.owner_id,
+        "created_by_user_id": session.created_by_user_id,
         "status": session.status,
         "created_at": session.created_at,
         "updated_at": session.updated_at,
@@ -24,7 +24,7 @@ def serialize_session(session: SessionModel) -> dict:
 
 @router.post("", status_code=201)
 async def create_session(db: AsyncSession = Depends(get_db)) -> dict:
-    session = SessionModel(id=str(uuid.uuid4()), owner_id=settings.owner_id, status="active")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id=settings.user_id, status="active")
     await SessionRepository(db).add(session)
     await db.commit()
     await db.refresh(session)
