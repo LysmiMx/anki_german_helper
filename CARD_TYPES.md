@@ -47,15 +47,26 @@ For a batch of 10 words, the default output target is ~20 high-value cards, not 
 |---|---|---|
 | `verb_with_government` | `verb_wo_question`, `verb_da_word` | User enables in card type settings, OR session is in extended/grammar-drill mode, OR user manually requests extra cards for a specific word |
 
+### Rule 7 — Sense-Pattern Awareness for Governed Verbs/Adjectives
+- Each distinct governed preposition + case combination is a separate sense-pattern.
+- Select at most 2 sense-patterns per input, preferring the most common/useful senses.
+- If a context sentence is provided and it matches exactly one sense-pattern, generate only that pattern.
+- Each selected sense-pattern generates exactly 2 cards: 1 rection card and 1 production card.
+- Rection card fronts must show the meaning hint and a blank slot, and must NOT reveal the answer preposition/case.
+- `sense_hint` is a short English/German label for the sense.
+- `meaning_hint_ru` is the Russian meaning for the exact sense.
+- Separable-prefix rule: `verb_rektion` is only for governed prepositions. If the apparent preposition is just a separable prefix (e.g. `mitteilen` → `mit`, `aufhören` → `auf`), do NOT generate `verb_rektion` for it.
+- Example: `bestehen` has two governed sense-patterns: `aus + Dativ` (состоять из чего-либо) and `auf + Dativ` (настаивать на чём-либо).
+
 ## 4. Card Types
 
 ### 4.1 Verb Rektion Card
 - **Purpose**: Train verb government (preposition + case).
 - **Triggers**: Word type = `verb_with_government`.
-- **Front template**: `{verb} ___ + welcher Kasus?`
+- **Front template**: `{verb} ({meaning_hint_ru}) ___ + welcher Kasus?`
 - **Back template**: `{verb} {preposition} + {case}\n{simple example sentence}`
 - **Example**:
-  - **Front**: `warten ___ + welcher Kasus?`
+  - **Front**: `warten (ждать чего-либо) ___ + welcher Kasus?`
   - **Back**: `warten auf + Akkusativ\nIch warte auf den Bus.`
 - **Stable ID components**: `de_verb_rektion_{lemma}_{preposition}_{case_abbr}` (e.g., `de_verb_rektion_warten_auf_akk`)
 - **Validation**: Preposition must be non-empty; Case must be one of Nominativ, Akkusativ, Dativ, Genitiv; Example must contain the verb.
@@ -122,10 +133,10 @@ For a batch of 10 words, the default output target is ~20 high-value cards, not 
 ### 4.7 Adjective Rektion Card
 - **Purpose**: Train adjective government (preposition + case).
 - **Triggers**: Word type = `adjective_with_government`.
-- **Front template**: `{adjective} ___ + welcher Kasus?`
+- **Front template**: `{adjective} ({meaning_hint_ru}) ___ + welcher Kasus?`
 - **Back template**: `{adjective} {preposition} + {case}`
 - **Example**:
-  - **Front**: `abhängig ___ + welcher Kasus?`
+  - **Front**: `abhängig (зависеть от кого-либо/чего-либо) ___ + welcher Kasus?`
   - **Back**: `abhängig von + Dativ`
 - **Stable ID components**: `de_adj_rektion_{lemma}_{preposition}_{case_abbr}` (e.g., `de_adj_rektion_abhaengig_von_dat`)
 - **Validation**: Preposition and case must be non-empty.
@@ -180,12 +191,14 @@ The LLM returns structured card data, not Stable IDs. The backend validates each
       "card_type": "verb_rektion",
       "preposition": "auf",
       "case": "Akkusativ",
+      "sense_hint": "to wait for",
+      "meaning_hint_ru": "ждать чего-либо",
       "object_reference_type": "thing",
       "source_sentence_ru": null,
       "target_sentence_de": "Ich warte auf den Bus.",
-      "front_text": "warten ___ + welcher Kasus?",
+      "front_text": "warten (ждать чего-либо) ___ + welcher Kasus?",
       "back_text": "warten auf + Akkusativ\nIch warte auf den Bus.",
-      "front": "warten ___ + welcher Kasus?",
+      "front": "warten (ждать чего-либо) ___ + welcher Kasus?",
       "back": "warten auf + Akkusativ\nIch warte auf den Bus.",
       "warnings": [],
       "confidence": 0.92
@@ -194,7 +207,7 @@ The LLM returns structured card data, not Stable IDs. The backend validates each
 }
 ```
 
-Allowed fields by card type: `preposition`, `case`, `article`, `plural`, `collocation_text`, `collocation_slug`, `object_reference_type`, `source_sentence_ru`, `target_sentence_de`, `front_text`, `back_text`, `warnings[]`, and `confidence`. `front`/`back` are rendered display fields; they are not enough by themselves for validation. The backend normalizes/validates any LLM-proposed `collocation_slug` before using it in StableID computation.
+Allowed fields by card type: `preposition`, `case`, `sense_hint`, `meaning_hint_ru`, `article`, `plural`, `collocation_text`, `collocation_slug`, `object_reference_type`, `source_sentence_ru`, `target_sentence_de`, `front_text`, `back_text`, `warnings[]`, and `confidence`. `front`/`back` are rendered display fields; they are not enough by themselves for validation. The backend normalizes/validates any LLM-proposed `collocation_slug` before using it in StableID computation.
 
 Malformed output for one item must not fail the whole batch. Valid items still enter review; item/card-level errors are recorded separately.
 
@@ -234,12 +247,14 @@ Strict JSON schema shape:
           },
           "front": { "type": "string", "minLength": 1 },
           "back": { "type": "string", "minLength": 1 },
-          "front_text": { "type": "string", "minLength": 1 },
-          "back_text": { "type": "string", "minLength": 1 },
-          "preposition": { "type": "string" },
-          "case": { "type": "string", "enum": ["Nominativ", "Akkusativ", "Dativ", "Genitiv"] },
-          "article": { "type": "string", "enum": ["der", "die", "das"] },
-          "plural": { "type": "string" },
+            "front_text": { "type": "string", "minLength": 1 },
+            "back_text": { "type": "string", "minLength": 1 },
+            "preposition": { "type": "string" },
+            "case": { "type": "string", "enum": ["Nominativ", "Akkusativ", "Dativ", "Genitiv"] },
+            "sense_hint": { "type": "string" },
+            "meaning_hint_ru": { "type": "string" },
+            "article": { "type": "string", "enum": ["der", "die", "das"] },
+            "plural": { "type": "string" },
           "collocation_text": { "type": "string" },
           "collocation_slug": { "type": "string" },
           "object_reference_type": { "type": "string", "enum": ["person", "thing", "abstract", "unknown"] },
@@ -254,7 +269,7 @@ Strict JSON schema shape:
 }
 ```
 
-This schema intentionally has no `stable_id` field. For wo-/da-cards, `object_reference_type` must be `thing` or `abstract`; `person` and `unknown` must fail validation for those card types.
+This schema intentionally has no `stable_id` field. For wo-/da-cards, `object_reference_type` must be `thing` or `abstract`; `person` and `unknown` must fail validation for those card types. For governed verb/adjective cards, `sense_hint` and `meaning_hint_ru` are required and must describe the exact governed sense being generated.
 
 ## 7. Word Type Detection
 The LLM auto-detects the word type from input. Owners can manually override if detection is incorrect. Supported MVP types:

@@ -24,16 +24,20 @@ Given a German word and its type, return a JSON object with card data. You must 
 }
 ```
 
+For governed verb/adjective cards, each card object must also carry:
+- `sense_hint`: short English/German label for the governed sense
+- `meaning_hint_ru`: short Russian meaning for the same sense
+
 ## Card types to generate by word type
 
 ### verb_with_government → generate ALL applicable:
 1. verb_rektion — grammar fact card
-   Required fields: card_type, preposition, case, target_sentence_de, front, back, front_text, back_text
-   front: "{verb} ___ + welcher Kasus?"
+    Required fields: card_type, preposition, case, sense_hint, meaning_hint_ru, target_sentence_de, front, back, front_text, back_text
+    front: "{verb} ({meaning_hint_ru}) ___ + welcher Kasus?"
    back: "{verb} {preposition} + {case}\\n{example sentence}"
 
 2. verb_production — RU→DE active production
-   Required fields: card_type, preposition, case, source_sentence_ru, target_sentence_de, front, back, front_text, back_text
+    Required fields: card_type, preposition, case, sense_hint, meaning_hint_ru, source_sentence_ru, target_sentence_de, front, back, front_text, back_text
    front: "Translate:\\n{Russian sentence using the verb}"
    back: "{German translation with correct preposition}"
 
@@ -67,14 +71,25 @@ Given a German word and its type, return a JSON object with card data. You must 
 
 ### adjective_with_government → generate ALL applicable:
 7. adj_rektion — grammar fact card
-   Required fields: card_type, preposition, case, target_sentence_de, front, back, front_text, back_text
-   front: "{adjective} ___ + welcher Kasus?"
+    Required fields: card_type, preposition, case, sense_hint, meaning_hint_ru, target_sentence_de, front, back, front_text, back_text
+    front: "{adjective} ({meaning_hint_ru}) ___ + welcher Kasus?"
    back: "{adjective} {preposition} + {case}"
 
 8. adj_production — RU→DE active production
-   Required fields: card_type, preposition, case, source_sentence_ru, target_sentence_de, front, back, front_text, back_text
-   front: "{Russian sentence using the adjective}"
-   back: "{German sentence with adjective + correct preposition}"
+    Required fields: card_type, preposition, case, sense_hint, meaning_hint_ru, source_sentence_ru, target_sentence_de, front, back, front_text, back_text
+    front: "{Russian sentence using the adjective}"
+    back: "{German sentence with adjective + correct preposition}"
+
+## Sense-pattern rules for governed verbs/adjectives
+- Each distinct governed preposition + case combination is a separate sense-pattern.
+- Select at most 2 sense-patterns per input, preferring the most common/useful senses.
+- If a context sentence is provided and it matches exactly one sense-pattern, emit only that pattern.
+- For each selected sense-pattern, generate exactly 2 cards: 1 rection card and 1 production card.
+- Rection card fronts must show the meaning hint and a blank slot, and must NOT reveal the answer preposition/case.
+- `sense_hint` should be a short English/German label (for example, "to insist on sth").
+- `meaning_hint_ru` should be the Russian meaning for that exact sense (for example, "настаивать на чём-либо").
+- Separable-prefix rule: `verb_rektion` is ONLY for governed prepositions. If the apparent preposition is just the verb's separable prefix (for example, `mitteilen` → `mit`, `aufhören` → `auf`), do NOT generate `verb_rektion` for it.
+- Example disambiguation: `bestehen` has two governed sense-patterns: `aus + Dativ` (состоять из чего-либо) and `auf + Dativ` (настаивать на чём-либо).
 
 ## Rules
 - front/back fields must be filled and match front_text/back_text exactly.
