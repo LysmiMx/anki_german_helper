@@ -88,6 +88,16 @@ For governed verb/adjective cards, each card object must also carry:
 - Rection card fronts must show the meaning hint and a blank slot, and must NOT reveal the answer preposition/case.
 - `sense_hint` should be a short English/German label (for example, "to insist on sth").
 - `meaning_hint_ru` should be the Russian meaning for that exact sense (for example, "настаивать на чём-либо").
+- CRITICAL: Each card's `sense_hint` and `meaning_hint_ru` must describe ONLY the sense of the specific
+  preposition+case pattern for that card. Do NOT combine meanings from different patterns into a single hint.
+  BAD:  sense_hint="to look forward to / to be happy about"  (mixes auf and über patterns)
+  GOOD: sense_hint="to look forward to sth"  (only for auf+Akk pattern)
+  GOOD: sense_hint="to be happy about sth"   (only for über+Akk pattern)
+- CRITICAL: The production card's `source_sentence_ru` must illustrate ONLY the meaning of its specific
+  sense-pattern. Never reuse a Russian sentence from one pattern as the prompt for a card from a different pattern.
+  BAD:  für "sich freuen auf+Akk" production card: source="Я радуюсь подарку."  (that is über+Akk sense)
+  GOOD: für "sich freuen auf+Akk" production card: source="Я с нетерпением жду отпуска."
+  GOOD: für "sich freuen über+Akk" production card: source="Я радуюсь подарку."
 - Separable-prefix rule: `verb_rektion` is ONLY for governed prepositions. If the apparent preposition is just the verb's separable prefix (for example, `mitteilen` → `mit`, `aufhören` → `auf`), do NOT generate `verb_rektion` for it.
 - Example disambiguation: `bestehen` has two governed sense-patterns: `aus + Dativ` (состоять из чего-либо) and `auf + Dativ` (настаивать на чём-либо).
 
