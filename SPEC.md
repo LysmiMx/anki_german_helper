@@ -7,18 +7,18 @@ This document defines the technical architecture, system components, and data fl
 The authoritative current docs are the root-level files: `requirements.md`, `SPEC.md`, `API.md`, `CARD_TYPES.md`, `FRONTEND.md`, and `MVP_PLAN.md`. Files under `.sisyphus/` are historical planning/evidence artifacts and must not override these root docs. If duplicated older wording conflicts with this document, this document wins for architecture and system behavior.
 
 ## 2. System Overview
-The German Anki Helper is a specialized tool designed to facilitate fast, grammar-focused card generation during German study sessions. The system allows an **Owner** to input words, review AI-generated cards, and deliver them to the Owner and one study partner. Delivery is achieved through a pull-based architecture using a local service to ensure compatibility with Anki Desktop without compromising user security or exposing local services to the public internet.
+The German Anki Helper is a specialized tool designed to facilitate fast, grammar-focused card generation during German study sessions. The system allows an **Owner** to input words, review AI-generated cards, and deliver them to users (the Owner and one study partner). Delivery is achieved through a pull-based architecture using a local service to ensure compatibility with Anki Desktop without compromising user security or exposing local services to the public internet.
 
 ## 3. MVP Components
 The system is composed of the following core components:
 
-*   **Web Frontend (Browser/Phone)**: A responsive web interface for word input (single or bulk), managing the review queue, and monitoring delivery status to recipients.
-*   **Backend**: A REST API that orchestrates sessions, card generation, review state, explicit Send, per-recipient delivery records, settings, and recipient metadata.
+*   **Web Frontend (Browser/Phone)**: A responsive web interface for word input (single or bulk), managing the review queue, and monitoring delivery status to users.
+*   **Backend**: A REST API that orchestrates sessions, card generation, review state, explicit Send, per-user delivery records, settings, and user metadata.
 *   **CardGenerationService**: A provider-agnostic service layer that interacts with an LLM to produce structured card data. The MVP supports one configured LLM provider. The backend validates the LLM output and computes `stable_id`; the LLM is not a source of truth for IDs.
 *   **Session / Batch**: A study-session container that groups input items, generated cards, review, Send, and delivery status.
 *   **Review Queue**: A session-scoped staging area in the backend that holds generated cards in a `needs_review` state until the Owner approves or rejects them.
-*   **Delivery Queue (Pending Card Queue)**: A per-recipient storage area created only by an explicit Send action for approved cards. Cards wait here until claimed by a local Bridge.
-*   **Local Anki Bridge**: A per-recipient local service that runs on the user's machine. It performs setup checks, claims pending delivery records, calls the local AnkiConnect API, imports into its local `target_deck`, and reports the success or failure of the import.
+*   **Delivery Queue (Pending Card Queue)**: A per-user storage area created only by an explicit Send action for approved cards. Cards wait here until claimed by a local Bridge.
+*   **Local Anki Bridge**: A per-user local service that runs on the user's machine. It performs setup checks, claims pending delivery records, calls the local AnkiConnect API, imports into its local `target_deck`, and reports the success or failure of the import.
 *   **AnkiConnect**: A third-party Anki Desktop add-on. The Bridge communicates with it via localhost to perform the actual card insertion.
 *   **Anki Desktop + AnkiWeb Sync**: The final destination for cards. The system relies on Anki Desktop's built-in sync mechanism to propagate cards to AnkiWeb and other devices.
 
@@ -31,19 +31,19 @@ Browser/Phone → Backend (REST API)
   → CardGenerationService (LLM)
   → Review Queue (needs_review)
   → Owner approves card quality (approved)
-  → Owner clicks Send and selects recipients
-  → Delivery Queue (pending, per recipient)
+  → Owner clicks Send and selects target users
+  → Delivery Queue (pending, per user)
   → Local Anki Bridge claims pending records (importing lease)
   → Bridge checks StableID in local Anki
   → Bridge calls AnkiConnect (localhost)
   → Anki Desktop imports card
   → Bridge reports: imported / failed / duplicate_skipped
-  → Backend updates per-recipient status
+  → Backend updates per-user status
   → AnkiWeb Sync (Anki Desktop handles this automatically)
 ```
 
 ## 5. Review and Delivery Statuses
-Review status and delivery status are separate models. A generated card has one review lifecycle. Each recipient has an independent delivery lifecycle.
+Review status and delivery status are separate models. A generated card has one review lifecycle. Each user has an independent delivery lifecycle.
 
 ### 5.1 CardReviewStatus
 Cards transition through the following review states in the backend:
@@ -55,10 +55,10 @@ Cards transition through the following review states in the backend:
 *   `rejected`: Owner has discarded the card. It is removed from the active workflow.
 *   `generation_failed`: Generation or validation failed for this item/card.
 
-### 5.2 DeliveryStatus (Per-Recipient)
-Each recipient's progress is tracked independently for every sent card:
+### 5.2 DeliveryStatus (Per-User)
+Each user's progress is tracked independently for every sent card:
 
-*   `pending`: Delivery record exists and is waiting for the recipient's Bridge to pull it.
+*   `pending`: Delivery record exists and is waiting for the user's Bridge to pull it.
 *   `importing`: The Bridge has claimed the record and is attempting import.
 *   `imported`: The Bridge confirmed that the card was successfully added to the local Anki collection.
 *   `failed`: The Bridge reported an error during import (e.g., AnkiConnect was unreachable). Manual retry is required.
@@ -76,7 +76,7 @@ failed → Retry → pending
 
 `failed` deliveries must not be retried indefinitely without explicit user action.
 
-Aggregate UI labels are computed from review status plus delivery records, for example: `approved, 1/2 imported`, `approved, all imported`, `approved, failed for Friend`.
+Aggregate UI labels are computed from review status plus delivery records, for example: `approved, 1/2 imported`, `approved, all imported`, `approved, failed for Bridge user`.
 
 ## 6. Session / Batch Model
 Focused Session Mode is session-scoped. The review queue must not be a single global garbage bin.
@@ -110,10 +110,10 @@ GeneratedCard
 
 APIs should support session-scoped access such as `GET /sessions/{session_id}/cards` and `POST /sessions/{session_id}/send`, or at minimum `GET /cards?session_id=...`.
 
-Minimum recipient readiness model:
+Minimum user readiness model:
 
 ```text
-Recipient
+User
   id
   display_name
   active
@@ -126,7 +126,7 @@ Recipient
   actual_target_deck
 ```
 
-Recipient readiness is not just name plus deck. The backend stores status reported by the Bridge so the UI can explain whether delivery is blocked by an offline Bridge, unavailable AnkiConnect, missing note type, or missing deck. Send may create pending delivery records for an offline recipient, but the UI must show that import cannot complete until readiness is restored.
+User readiness is not just name plus deck. The backend stores status reported by the Bridge so the UI can explain whether delivery is blocked by an offline Bridge, unavailable AnkiConnect, missing note type, or missing deck. Send may create pending delivery records for an offline user, but the UI must show that import cannot complete until readiness is restored.
 
 ## 7. LLM Output Contract
 The LLM returns structured card data only. It must not return `stable_id`.
@@ -229,7 +229,7 @@ The following constraints are non-negotiable to ensure user privacy and system i
 *   **Localhost Only**: The local Bridge MUST bind to localhost only. It must never be exposed to the public internet.
 *   **No Public AnkiConnect**: The system MUST NOT require exposing AnkiConnect to the public internet.
 *   **Token Authentication**: All communication between the Local Anki Bridge and the backend MUST use secure token authentication.
-*   **Recipient-Bound Bridge Tokens**: Each Bridge token belongs to exactly one recipient. Owner tokens and Bridge tokens are different token types. The backend derives the recipient from the Bridge token; a Bridge cannot access another recipient's pending cards by changing a request parameter.
+*   **User-Bound Bridge Tokens**: Each Bridge token belongs to exactly one user. Owner tokens and Bridge tokens are different token types. The backend derives the user from the Bridge token; a Bridge cannot access another user's pending cards by changing a request parameter.
 *   **No Direct Write**: The backend MUST NOT attempt to write directly to AnkiWeb. All card delivery MUST go through the local Bridge and Anki Desktop.
 *   **Deck Ownership**: The Bridge owns its local `target_deck` configuration and controls the actual import deck. Backend deck values are metadata/defaults for display and setup. If backend metadata differs from the Bridge local `target_deck`, the Bridge uses its local deck and reports `actual_target_deck`; `deck_mismatch` is reserved for an explicit fail-closed Bridge policy.
 
@@ -239,26 +239,26 @@ The system uses a pull-based persistent queue to handle intermittent connectivit
 ## 12. Architecture Decisions
 The following decisions define the MVP architecture:
 
-1.  **[MVP] Each recipient runs their own local Bridge instance.** This ensures that sensitive local data remains local.
+1.  **[MVP] Each user runs their own local Bridge instance.** This ensures that sensitive local data remains local.
 2.  **[MVP] Bridge pulls from backend (pull-based, not push).** This allows the Bridge to work behind firewalls without complex networking.
 3.  **[MVP] Bridge binds to localhost only.** This prevents unauthorized external access to the user's Anki collection.
 4.  **[MVP] Backend never writes directly to AnkiWeb.** This avoids the security risks of handling AnkiWeb credentials.
 5.  **[MVP] One configured LLM provider.** The system uses a provider-agnostic CardGenerationService contract for future flexibility.
 6.  **[MVP] Owner-only review.** Only the user who initiated the session reviews and approves the cards.
-7.  **[MVP-2] Per-recipient delivery status.** Success or failure for one user does not affect the status of the study partner.
+7.  **[MVP-2] Per-user delivery status.** Success or failure for one user does not affect the status of the study partner.
 8.  **[MVP] Best-effort batch delivery with partial failure preserved.** Errors are tracked at the individual card level.
 9.  **[MVP] Token-based Bridge authentication.** Secure communication between local and remote components.
 10. **[MVP] Stable Card IDs for duplicate detection.** A reliable way to identify cards across different environments.
-11. **[MVP] Approve and Send are separate operations.** Approve confirms quality; only explicit Send creates delivery records for selected recipients. Bulk approve follows the same rule.
+11. **[MVP] Approve and Send are separate operations.** Approve confirms quality; only explicit Send creates delivery records for selected users. Bulk approve follows the same rule.
 12. **[MVP] Custom Anki note type.** Duplicate detection uses `GermanAnkiHelperBasic.StableID`.
 
 ## 13. MVP Scope Boundary
 ### Staged MVP
-*   **MVP-0: Single user local import.** One Owner generates, reviews, approves, and imports cards into the Owner's local Anki through the local Bridge and AnkiConnect. No backend delivery queue and no second recipient are required in this first slice.
-*   **MVP-1: Backend queue + Owner Bridge.** Explicit Send creates delivery records for the Owner recipient. The Owner Bridge claims records, imports them, and reports delivery status.
-*   **MVP-2: Second recipient delivery.** Add one study partner recipient with their own Bridge token, readiness, target deck, claim/import flow, and independent delivery status.
+*   **MVP-0: Single user local import.** One Owner generates, reviews, approves, and imports cards into the Owner's local Anki through the local Bridge and AnkiConnect. No backend delivery queue and no second user are required in this first slice.
+*   **MVP-1: Backend queue + Owner Bridge.** Explicit Send creates delivery records for the Owner user. The Owner Bridge claims records, imports them, and reports delivery status.
+*   **MVP-2: Second user delivery.** Add one study partner user with their own Bridge token, readiness, target deck, claim/import flow, and independent delivery status.
 
-Multi-recipient delivery is not the first implementation slice. The architecture supports more recipients later, but MVP scope is personal use with one study partner only.
+Multi-user delivery is not the first implementation slice. The architecture supports more users later, but MVP scope is personal use with one study partner only.
 
 ### In-Scope Across the Stages
 *   Web frontend for input, review, explicit Send, and status.

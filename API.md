@@ -162,12 +162,12 @@ Job statuses: `queued`, `processing`, `completed`, `completed_with_errors`, `fai
 
 ### 4.7 Send Approved Cards
 - **Endpoint**: `POST /sessions/{session_id}/send`
-- **Description**: Owner selects recipients and creates per-recipient delivery records for approved cards. This is the only operation that inserts cards into the delivery queue.
+- **Description**: Owner selects target users and creates per-user delivery records for approved cards. This is the only operation that inserts cards into the delivery queue.
 - **Request**:
 ```json
 {
   "card_ids": ["uuid-1", "uuid-2"],
-  "recipient_ids": ["rec-owner", "rec-friend"]
+  "user_ids": ["user-owner", "user-friend"]
 }
 ```
 - **Response (202 Accepted)**:
@@ -188,15 +188,15 @@ If `card_ids` contains any card that is not `approved`, the endpoint returns `40
 - **Endpoint**: `PATCH /settings`
 - **Description**: Update owner settings such as username, default deck metadata, language of explanations, and example difficulty. MVP does not include card type toggles. `import_mode` is not an MVP setting; Bridge polling with claim leases is the only import mode.
 
-### 4.9 Recipients
-- **Endpoint**: `GET /recipients`
-- **Description**: List configured recipients.
+### 4.9 Users
+- **Endpoint**: `GET /users`
+- **Description**: List configured users (recipients).
 - **Response (200 OK)**:
 ```json
 {
-  "recipients": [
+  "users": [
     {
-      "recipient_id": "rec-1",
+      "user_id": "user-1",
       "name": "Maxim",
       "target_deck_metadata": "Deutsch::Aktiver_Wortschatz",
       "bridge_status": "online",
@@ -210,25 +210,25 @@ If `card_ids` contains any card that is not `approved`, the endpoint returns `40
 }
 ```
 
-- **Endpoint**: `POST /recipients`
-- **Description**: Create a recipient.
+- **Endpoint**: `POST /users`
+- **Description**: Create a user.
 
-- **Endpoint**: `PATCH /recipients/{recipient_id}`
-- **Description**: Update a recipient's display name, active flag, or default deck metadata. Actual import deck is controlled by the recipient's Bridge local `target_deck`.
+- **Endpoint**: `PATCH /users/{user_id}`
+- **Description**: Update a user's display name, active flag, or default deck metadata. Actual import deck is controlled by the user's Bridge local `target_deck`.
 
-- **Endpoint**: `DELETE /recipients/{recipient_id}`
-- **Description**: Remove or deactivate a recipient from future sends.
+- **Endpoint**: `DELETE /users/{user_id}`
+- **Description**: Remove or deactivate a user from future sends.
 
-### 4.10 Per-Recipient Delivery Status
+### 4.10 Per-User Delivery Status
 - **Endpoint**: `GET /cards/{card_id}/delivery`
-- **Description**: Get delivery status per recipient.
+- **Description**: Get delivery status per user.
 - **Response (200 OK)**:
 ```json
 {
   "card_id": "uuid-1",
   "delivery": [
     {
-      "recipient_id": "rec-1",
+      "user_id": "user-1",
       "name": "Maxim",
       "status": "imported",
       "updated_at": "2026-05-03T12:00:00Z"
@@ -239,14 +239,14 @@ If `card_ids` contains any card that is not `approved`, the endpoint returns `40
 
 ### 4.11 Session Delivery Status
 - **Endpoint**: `GET /sessions/{session_id}/delivery`
-- **Description**: Delivery-screen endpoint. Returns all cards in a session with per-recipient delivery state and recipient readiness, so the UI does not need one request per card.
+- **Description**: Delivery-screen endpoint. Returns all cards in a session with per-user delivery state and user readiness, so the UI does not need one request per card.
 - **Response (200 OK)**:
 ```json
 {
   "session_id": "sess-1",
-  "recipients": [
+  "users": [
     {
-      "recipient_id": "rec-owner",
+      "user_id": "user-owner",
       "name": "Maxim",
       "bridge_status": "online",
       "anki_connect_status": "ok",
@@ -263,7 +263,7 @@ If `card_ids` contains any card that is not `approved`, the endpoint returns `40
       "delivery": [
         {
           "delivery_id": "deliv-1",
-          "recipient_id": "rec-owner",
+          "user_id": "user-owner",
           "status": "imported",
           "updated_at": "2026-05-03T12:00:00Z"
         }
@@ -275,11 +275,11 @@ If `card_ids` contains any card that is not `approved`, the endpoint returns `40
 
 ### 4.12 Retry Failed Delivery
 - **Endpoint**: `POST /cards/{card_id}/retry`
-- **Description**: Re-queue a failed delivery for a recipient.
+- **Description**: Re-queue a failed delivery for a user.
 - **Request**:
 ```json
 {
-  "recipient_id": "rec-1"
+  "user_id": "user-1"
 }
 ```
 - **Response (202 Accepted)**:
@@ -298,13 +298,13 @@ The Bridge is a local service that calls the backend.
 ### 5.1 Bridge Authentication
 - Bridge authenticates to the backend using a Bearer token configured at setup.
 - Token is stored locally in the Bridge config.
-- Each Bridge token belongs to exactly one recipient.
+- Each Bridge token belongs to exactly one user.
 - Owner tokens and Bridge tokens are different token types.
-- Backend determines the recipient from the Bridge token.
+- Backend determines the user from the Bridge token.
 
 ### 5.2 Report Bridge Readiness
 - **Endpoint**: `POST /bridge/readiness`
-- **Description**: Bridge reports setup/readiness on startup and periodically. The backend derives recipient from the Bridge token.
+- **Description**: Bridge reports setup/readiness on startup and periodically. The backend derives user from the Bridge token.
 - **Request**:
 ```json
 {
@@ -321,7 +321,7 @@ Bridge setup must check AnkiConnect, check/create note type `GermanAnkiHelperBas
 
 ### 5.3 Claim Pending Deliveries
 - **Endpoint**: `POST /bridge/claims`
-- **Description**: Atomically claim pending cards for the recipient bound to the Bridge token. Claiming changes delivery records from `pending` to `importing` and creates a short lease to prevent duplicate imports.
+- **Description**: Atomically claim pending cards for the user bound to the Bridge token. Claiming changes delivery records from `pending` to `importing` and creates a short lease to prevent duplicate imports.
 - **Request**:
 ```json
 {
@@ -356,7 +356,7 @@ Bridge setup must check AnkiConnect, check/create note type `GermanAnkiHelperBas
 Claim semantics:
 - Only `pending` records or records with expired `importing` leases may be claimed.
 - A non-expired claim must not be returned to another Bridge worker.
-- Result reporting is accepted only for the claiming recipient and current delivery record.
+- Result reporting is accepted only for the claiming user and current delivery record.
 - If a Bridge crashes, the lease expires and the record can be claimed again.
 
 Bridge local config includes `target_deck`. `deck` from the backend is metadata/default for display; the Bridge local `target_deck` controls the actual Anki import. If backend metadata conflicts with local config, the Bridge should use local `target_deck` and report the actual deck; fail with `deck_mismatch` only if configured to fail closed.
@@ -408,7 +408,7 @@ raw → generated (internal) → needs_review → approved
                               → generation_failed (terminal)
 
 Send operation:
-approved → Send → per-recipient delivery records
+approved → Send → per-user delivery records
 
 DeliveryStatus:
 pending → importing → imported
@@ -424,7 +424,7 @@ pending → importing → duplicate_skipped
 | `approved` | Card | Owner confirmed card quality; no delivery records yet. |
 | `rejected` | Card | Owner discarded card. |
 | `generation_failed` | Card/InputItem | Generation or validation failed for this item/card. |
-| `pending` | Delivery | Card is in queue for a Recipient's Bridge. |
+| `pending` | Delivery | Card is in queue for a User's Bridge. |
 | `importing` | Delivery | Bridge is attempting import. |
 | `imported` | Delivery | Successfully added to local Anki. |
 | `failed` | Delivery | Import failed (e.g., deck missing). |
@@ -436,7 +436,7 @@ pending → importing → duplicate_skipped
 - `deck_missing`: Target deck does not exist. Delivery status = `failed` with "deck not found".
 - `deck_mismatch`: Backend deck metadata differs from Bridge local `target_deck` and local policy is fail-closed.
 - `duplicate_card`: `stable_id` already in Anki. Delivery status = `duplicate_skipped`.
-- `partial_batch_failure`: Independent status updates per card/recipient.
+- `partial_batch_failure`: Independent status updates per card/user.
 
 ## 8. Future Notes (Non-MVP)
 - Webhook push from backend to Bridge (currently pull-only).

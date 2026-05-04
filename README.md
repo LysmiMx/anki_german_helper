@@ -1,6 +1,6 @@
 # German Anki Helper
 
-German Anki Helper turns German words from study sessions into grammar-focused Anki cards. The MVP keeps review and delivery separate: generated cards must be approved by the owner, then explicitly sent to selected recipients.
+German Anki Helper turns German words from study sessions into grammar-focused Anki cards. The MVP keeps review and delivery separate: generated cards must be approved by the owner, then explicitly sent to selected users.
 
 ## Architecture
 
@@ -18,9 +18,9 @@ German Anki Helper turns German words from study sessions into grammar-focused A
 ## Core rules
 
 - Stable IDs are always computed by the backend after validation; LLM output must not provide them.
-- Approve confirms card quality; Send creates per-recipient delivery records.
+- Approve confirms card quality; Send creates per-user delivery records.
 - Delivery goes through local Bridges and AnkiConnect. The backend never writes directly to AnkiWeb.
-- Bridge tokens are recipient-bound; recipients are derived from tokens, not request parameters.
+- Bridge tokens are user-bound; users are derived from tokens, not request parameters.
 
 ## Development entry points
 
@@ -32,9 +32,9 @@ cd frontend && npm install && npm run dev
 
 ---
 
-## Recipient Setup Guide (Windows)
+## Bridge Setup Guide (Windows)
 
-This section is for the **card recipient** — the friend who receives Anki cards.
+This section is for the **bridge user** — the user who receives Anki cards.
 No Python knowledge or installation is needed.
 
 ### Prerequisites
@@ -45,7 +45,7 @@ No Python knowledge or installation is needed.
 
 ### Installation
 
-1. Receive the `GermanAnkiHelperBridge.zip` from the card sender.
+1. Receive the `GermanAnkiHelperBridge.zip` from the card owner.
 2. Extract it anywhere (e.g. `C:\Users\YourName\AnkiBridge\`).
 3. Double-click **GermanAnkiHelperBridge.exe** — no installer needed.
 
@@ -55,8 +55,8 @@ The wizard opens automatically on first launch and asks for:
 
 | Field | Where to find it | Example |
 |---|---|---|
-| **Backend URL** | Provided by the card sender | `https://anki.example.com` |
-| **Bridge Token** | Provided by the card sender | `tok_abc123…` |
+| **Backend URL** | Provided by the card owner | `https://anki.example.com` |
+| **Bridge Token** | Provided by the card owner | `tok_abc123…` |
 | **Target Deck** | Deck name in your Anki | `Deutsch::Aktiver_Wortschatz` |
 | **Poll Interval** | How often to check (seconds) | `30` |
 
@@ -100,8 +100,8 @@ no admin rights needed, and it can be removed any time by unticking the same box
 |---|---|
 | "Anki not running" or "AnkiConnect unavailable" | Open Anki Desktop before starting the Bridge |
 | "AnkiConnect add-on missing" | Install add-on code 2055492159 in Anki → restart Anki |
-| "Token rejected" | Ask the card sender for a new token |
-| "Backend unavailable" | Check your internet connection; ask sender to verify the server is up |
+| "Token rejected" | Ask the card owner for a new token |
+| "Backend unavailable" | Check your internet connection; ask owner to verify the server is up |
 | "Deck not found" | The Bridge creates missing decks automatically — just start it |
 | Cards not arriving | Check the **Log** tab for errors; ensure you clicked ▶ Start Bridge |
 
@@ -120,7 +120,7 @@ build_bridge.bat
 
 Output: `dist\GermanAnkiHelperBridge\GermanAnkiHelperBridge.exe`
 
-Zip the `dist\GermanAnkiHelperBridge\` folder and send it to the recipient.
+Zip the `dist\GermanAnkiHelperBridge\` folder and send it to the bridge user.
 
 Manual build command:
 
