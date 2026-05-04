@@ -31,7 +31,7 @@ async def get_cards_for_word(word: str, context: str | None = None, db_session=N
     """Generate cards for a single word using the mock provider."""
     assert db_session is not None, "db_session is required for get_cards_for_word"
 
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -56,7 +56,7 @@ async def get_cards_for_word(word: str, context: str | None = None, db_session=N
 
 @pytest.mark.asyncio
 async def test_warten_generates_needs_review_card(db_session) -> None:
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -183,7 +183,7 @@ async def test_llm_stable_id_not_authoritative(db_session) -> None:
                 ],
             }
 
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -209,7 +209,7 @@ async def test_llm_stable_id_not_authoritative(db_session) -> None:
 @pytest.mark.asyncio
 async def test_sich_gewoehnen_default_mode_generates_only_default_card_types(db_session) -> None:
     """In default mode, only verb_rektion and verb_production are generated for verb_with_government."""
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -244,7 +244,7 @@ async def test_sich_gewoehnen_default_mode_generates_only_default_card_types(db_
 @pytest.mark.asyncio
 async def test_sich_gewoehnen_extended_mode_includes_optional_card_types(db_session) -> None:
     """When optional types are explicitly enabled, wo-question and da-word are included."""
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -281,7 +281,7 @@ async def test_sich_gewoehnen_extended_mode_includes_optional_card_types(db_sess
 @pytest.mark.asyncio
 async def test_sich_gewoehnen_verb_rektion_fields(db_session) -> None:
     """Verify the stable_id and front/back content of the verb_rektion card."""
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -312,7 +312,7 @@ async def test_sich_gewoehnen_verb_rektion_fields(db_session) -> None:
 @pytest.mark.asyncio
 async def test_sich_gewoehnen_production_preserves_langsam(db_session) -> None:
     """verb_production back must not drop context modifiers like 'langsam'."""
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -384,7 +384,7 @@ async def test_malformed_card_does_not_block_valid_cards(db_session) -> None:
                 ],
             }
 
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -453,7 +453,7 @@ async def test_partial_batch_failure(db_session) -> None:
                 }
             return {"malformed": True}
 
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -585,7 +585,7 @@ def test_da_word_back_with_plus_separator_is_rejected() -> None:
 @pytest.mark.asyncio
 async def test_api_accepts_simplified_word_type_verb(db_session) -> None:
     """word_type_override='verb' must produce verb cards (government auto-detected)."""
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -612,7 +612,7 @@ async def test_api_accepts_simplified_word_type_verb(db_session) -> None:
 @pytest.mark.asyncio
 async def test_api_accepts_simplified_word_type_noun(db_session) -> None:
     """word_type_override='noun' must produce noun cards."""
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -636,7 +636,7 @@ async def test_api_accepts_simplified_word_type_noun(db_session) -> None:
 @pytest.mark.asyncio
 async def test_api_accepts_simplified_word_type_adjective(db_session) -> None:
     """word_type_override='adjective' must produce adjective cards (government auto-detected)."""
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -660,7 +660,7 @@ async def test_api_accepts_simplified_word_type_adjective(db_session) -> None:
 @pytest.mark.asyncio
 async def test_api_accepts_simplified_word_type_auto(db_session) -> None:
     """word_type_override='auto' must produce cards (LLM fully auto-detects type and government)."""
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -685,7 +685,7 @@ async def test_api_accepts_simplified_word_type_auto(db_session) -> None:
 async def test_sich_gewoehnen_auto_detects_as_verb_with_government(db_session) -> None:
     """'sich gewöhnen' with word_type='verb' must be internally detected as verb_with_government
     and generate rektion + production cards (not just production)."""
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -715,7 +715,7 @@ async def test_sich_gewoehnen_auto_detects_as_verb_with_government(db_session) -
 async def test_gehen_verb_without_government_no_rection_card(db_session) -> None:
     """A normal verb without government must produce verb_production but NOT verb_rektion.
     The generation must not crash when no government is found."""
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -978,7 +978,7 @@ def test_adj_rektion_missing_sense_hint_is_rejected() -> None:
 def _make_session_and_item(db_session, word: str, word_type: str | None = None):
     """Helper: create and flush a Session + InputItem, return (session, item)."""
     import uuid as _uuid
-    session = SessionModel(id=str(_uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(_uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     item = InputItem(
         id=str(_uuid.uuid4()),
@@ -1160,7 +1160,7 @@ async def test_batch_no_item_exceeds_2_needs_review_cards(db_session) -> None:
     """No input item in a default-mode batch may produce more than 2 needs_review cards."""
     import uuid as _uuid
 
-    session = SessionModel(id=str(_uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(_uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
 
     words = [

@@ -27,7 +27,7 @@ async def db_session(engine):
 
 @pytest.fixture
 async def sample_card(db_session):
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
     item = InputItem(id=str(uuid.uuid4()), session_id=session.id, word="warten")

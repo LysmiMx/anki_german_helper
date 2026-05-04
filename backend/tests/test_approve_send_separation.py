@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from backend.domain.models import Base, DeliveryRecord, GeneratedCard, InputItem, Recipient
+from backend.domain.models import Base, DeliveryRecord, GeneratedCard, InputItem, User
 from backend.domain.models import Session as SessionModel
 from backend.domain.statuses import CardReviewStatus, DeliveryStatus
 from backend.routes.cards import BulkApproveRequest, CardUpdateRequest, approve_selected_cards, update_card
@@ -29,7 +29,7 @@ async def db_session(engine):
 
 
 async def create_session(db_session) -> SessionModel:
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.commit()
     return session
@@ -56,8 +56,8 @@ async def create_card(db_session, session_id: str, review_status: str = CardRevi
     return card
 
 
-async def create_recipient(db_session) -> Recipient:
-    recipient = Recipient(id=str(uuid.uuid4()), display_name="Owner")
+async def create_recipient(db_session) -> User:
+    recipient = User(id=str(uuid.uuid4()), display_name="Owner")
     db_session.add(recipient)
     await db_session.commit()
     return recipient
@@ -107,7 +107,7 @@ async def test_send_without_approve_returns_409(db_session) -> None:
     recipient = await create_recipient(db_session)
 
     with pytest.raises(HTTPException) as exc_info:
-        await send_cards(session.id, SendRequest(card_ids=[card.id], recipient_ids=[recipient.id]), db=db_session)
+        await send_cards(session.id, SendRequest(card_ids=[card.id], user_ids=[recipient.id]), db=db_session)
 
     assert exc_info.value.status_code == 409
     assert await delivery_records(db_session, card.id) == []
@@ -119,7 +119,7 @@ async def test_send_after_approve_creates_record(db_session) -> None:
     recipient = await create_recipient(db_session)
 
     await update_card(card.id, CardUpdateRequest(action="approve"), db=db_session)
-    result = await send_cards(session.id, SendRequest(card_ids=[card.id], recipient_ids=[recipient.id]), db=db_session)
+    result = await send_cards(session.id, SendRequest(card_ids=[card.id], user_ids=[recipient.id]), db=db_session)
     records = await delivery_records(db_session, card.id)
 
     assert result == {"created_delivery_records": 1}
@@ -133,7 +133,7 @@ async def test_approve_then_send_then_approve_again_no_duplicate_records(db_sess
     recipient = await create_recipient(db_session)
 
     await update_card(card.id, CardUpdateRequest(action="approve"), db=db_session)
-    await send_cards(session.id, SendRequest(card_ids=[card.id], recipient_ids=[recipient.id]), db=db_session)
+    await send_cards(session.id, SendRequest(card_ids=[card.id], user_ids=[recipient.id]), db=db_session)
     with pytest.raises(HTTPException) as exc_info:
         await update_card(card.id, CardUpdateRequest(action="approve"), db=db_session)
 

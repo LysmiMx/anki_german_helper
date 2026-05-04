@@ -31,7 +31,7 @@ async def test_all_tables_created(engine) -> None:
         "sessions",
         "input_items",
         "generated_cards",
-        "recipients",
+        "users",
         "delivery_records",
         "bridge_tokens",
         "generation_jobs",
@@ -43,7 +43,7 @@ async def test_all_tables_created(engine) -> None:
 
 @pytest.mark.asyncio
 async def test_card_without_delivery_record(db_session) -> None:
-    session = Session(id=str(uuid.uuid4()), owner_id=str(uuid.uuid4()))
+    session = Session(id=str(uuid.uuid4()), created_by_user_id=str(uuid.uuid4()))
     db_session.add(session)
     await db_session.flush()
 

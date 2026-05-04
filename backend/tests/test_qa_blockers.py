@@ -24,7 +24,7 @@ from backend.domain.models import (
     DeliveryRecord,
     GeneratedCard,
     InputItem,
-    Recipient,
+    User,
 )
 from backend.domain.models import Session as SessionModel
 from backend.domain.statuses import CardReviewStatus, DeliveryStatus
@@ -64,7 +64,7 @@ async def _generate_word(
     context: str | None = None,
     provider=None,
 ) -> list[GeneratedCard]:
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     item = InputItem(
         id=str(uuid.uuid4()),
@@ -547,10 +547,10 @@ def test_poll_loop_has_logger() -> None:
 
 @pytest.fixture
 async def base_entities(db_session):
-    recipient = Recipient(id=str(uuid.uuid4()), display_name="Owner")
+    recipient = User(id=str(uuid.uuid4()), display_name="Owner")
     db_session.add(recipient)
 
-    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    session = SessionModel(id=str(uuid.uuid4()), created_by_user_id="owner-1")
     db_session.add(session)
     await db_session.flush()
 
@@ -615,7 +615,7 @@ async def test_retry_delivery_flow(db_session, base_entities) -> None:
             stable_id=card.stable_id,
             error="AnkiConnect unreachable",
         ),
-        recipient_id=recipient.id,
+        principal={"user_id": recipient.id},
         db=db_session,
     )
     await db_session.refresh(record)
@@ -640,7 +640,7 @@ async def test_retry_delivery_flow(db_session, base_entities) -> None:
             outcome="imported",
             stable_id=card.stable_id,
         ),
-        recipient_id=recipient.id,
+        principal={"user_id": recipient.id},
         db=db_session,
     )
     await db_session.refresh(record)
