@@ -27,6 +27,33 @@ async def db_session(engine):
         yield session
 
 
+async def get_cards_for_word(word: str, context: str | None = None, db_session=None):
+    """Generate cards for a single word using the mock provider."""
+    assert db_session is not None, "db_session is required for get_cards_for_word"
+
+    session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
+    db_session.add(session)
+    await db_session.flush()
+
+    item = InputItem(
+        id=str(uuid.uuid4()),
+        session_id=session.id,
+        word=word,
+        word_type_override="verb_with_government",
+        context=context,
+    )
+    db_session.add(item)
+    await db_session.flush()
+
+    service = CardGenerationService(db=db_session, llm_provider=MockLLMProvider())
+    await service.generate_for_session(session.id, [item])
+
+    cards = (
+        await db_session.execute(select(GeneratedCard).where(GeneratedCard.session_id == session.id))
+    ).scalars().all()
+    return cards
+
+
 @pytest.mark.asyncio
 async def test_warten_generates_needs_review_card(db_session) -> None:
     session = SessionModel(id=str(uuid.uuid4()), owner_id="owner-1")
@@ -50,6 +77,84 @@ async def test_warten_generates_needs_review_card(db_session) -> None:
     assert all(card.review_status == "needs_review" for card in cards)
     assert cards[0].stable_id == "de_verb_rektion_warten_auf_akk"
     assert job.status in ("completed", "completed_with_errors")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "word, expected_cards",
+    [
+        (
+            "bestehen",
+            [
+                {"preposition": "aus", "sense_hint": "составлять / состоять из", "meaning_hint_ru": "состоять из"},
+                {"preposition": "auf", "sense_hint": "настаивать", "meaning_hint_ru": "настаивать на"},
+            ],
+        ),
+        (
+            "sich freuen",
+            [
+                {"preposition": "auf", "meaning_hint_ru": "с нетерпением ждать"},
+                {"preposition": "über", "meaning_hint_ru": "радоваться"},
+            ],
+        ),
+        (
+            "denken",
+            [
+                {"preposition": "an", "meaning_hint_ru": "думать о"},
+                {"preposition": "über", "meaning_hint_ru": "размышлять о"},
+            ],
+        ),
+    ],
+    ids=["bestehen", "sich_freuen", "denken"],
+)
+async def test_governance_sense_patterns_use_distinct_hints(db_session, word, expected_cards) -> None:
+    cards = await get_cards_for_word(word, db_session=db_session)
+
+    assert len(cards) >= len(expected_cards), f"Expected at least {len(expected_cards)} cards for {word}, got {[c.card_type for c in cards]}"
+
+    rektion_cards = [c for c in cards if c.card_type == "verb_rektion"]
+    for expected in expected_cards:
+        card = next((c for c in rektion_cards if c.preposition == expected["preposition"]), None)
+        assert card is not None, f"Missing {word} pattern {expected['preposition']}: {[c.preposition for c in rektion_cards]}"
+        if "sense_hint" in expected:
+            assert card.sense_hint == expected["sense_hint"]
+        assert card.meaning_hint_ru == expected["meaning_hint_ru"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "word, forbidden_preposition",
+    [
+        ("bestehen", "aus"),
+        ("sich freuen", "auf"),
+        ("denken", "an"),
+    ],
+    ids=["bestehen_front", "sich_freuen_front", "denken_front"],
+)
+async def test_governance_fronts_include_meaning_hint_not_generic_placeholder(db_session, word, forbidden_preposition) -> None:
+    cards = await get_cards_for_word(word, db_session=db_session)
+    rektion_cards = [c for c in cards if c.card_type == "verb_rektion"]
+
+    assert rektion_cards, f"Expected verb_rektion cards for {word}"
+    assert any(forbidden_preposition in c.back for c in rektion_cards)
+    assert all("welcher Kasus?" not in c.front or c.front != f"{word} ___ + welcher Kasus?" for c in rektion_cards)
+    assert any((c.sense_hint or c.meaning_hint_ru) and (c.sense_hint or c.meaning_hint_ru) in c.front for c in rektion_cards), (
+        f"Expected {word} front to include a meaning hint, got {[c.front for c in rektion_cards]}"
+    )
+
+
+@pytest.mark.asyncio
+async def test_mitteilen_does_not_generate_mit_dative_rektion(db_session) -> None:
+    cards = await get_cards_for_word("mitteilen", db_session=db_session)
+
+    # "mit" is the separable prefix of "mitteilen", not a governed preposition.
+    # A verb_rektion card with preposition "mit" must never be generated.
+    assert not any(
+        c.card_type == "verb_rektion" and "mit + " in (c.back or "").lower()
+        for c in cards
+    ), (
+        f"Unexpected mit+case rektion card for mitteilen: {[(c.card_type, c.front, c.back) for c in cards]}"
+    )
 
 
 @pytest.mark.asyncio
@@ -700,8 +805,6 @@ def test_aufhoeren_rektion_card_passes_validation() -> None:
     }
     errors = validate_card_output(card)
     assert not errors, f"aufhören rektion should pass, got: {errors}"
-
-
 def test_unrelated_example_is_still_rejected() -> None:
     """A verb_rektion example that contains a completely unrelated verb must still be rejected."""
     card = {
